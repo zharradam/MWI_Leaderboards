@@ -1,14 +1,19 @@
 # MWI Leaderboards
 
 Tracks XP gained per player on Milky Way Idle leaderboards and charts it. Everything runs on Cloudflare's free plan.
-A Market tab lists the +0 order books of items trading at 50M or more, read once an hour at half past, to show what
-people are crafting for XP, with each item's cost to make. Recipes come from the game in `scraper/recipes.json`;
-after a game update, refresh them with `node scraper/update-recipes.mjs` (uses `scraper/.dev.vars`) and redeploy the scraper.
+The scraper is stopped (no cron in `scraper/wrangler.toml`): the game banned its account for automated market requests,
+so the XP chart shows data up to 26 Nov 2026.
+
+A Market tab lists +0 prices of items trading at 50M or more, with each item's break-even price to craft. It needs no
+backend: the browser loads `trends.json` from the community [MWI Market Observatory](https://star-in-a-galaxy.github.io/mwi-market-observatory/),
+an archive of the game's public price file, and works the numbers out in `public/market.js`. Recipes are in
+`public/recipes.json`; after a game update, refresh them with `node scraper/update-recipes.mjs` (it logs into the game
+once with `scraper/.dev.vars`).
 
 ```
 Cloudflare Worker (cron, 1 min)           Cloudflare Pages (pages.dev)
 scraper/index.js  ----writes---->  D1  <----reads----  functions/api/[[route]].js
- game WebSocket               (schema.sql)             /api/types, /categories, /xp, /market
+ game WebSocket               (schema.sql)             /api/types, /categories, /xp
                                                        public/index.html
 ```
 

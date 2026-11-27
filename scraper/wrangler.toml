@@ -4,7 +4,7 @@ compatibility_date = "2026-09-01"
 workers_dev = false # cron only, no public URL
 
 [triggers]
-crons = ["* * * * *"]
+crons = [] # stopped 2026-11-27: the game banned the account for automated market requests; was "* * * * *"
 
 [observability]
 enabled = true

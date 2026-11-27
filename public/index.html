@@ -160,7 +160,7 @@
         .market { display: grid; gap: 12px; padding: 14px 20px 24px; }
         .market-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; color: var(--ink-soft); }
         .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); }
-        #marketTable { width: 100%; min-inline-size: 1250px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        #marketTable { width: 100%; min-inline-size: 1060px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
         #marketTable caption { padding: 10px 12px; text-align: left; font-weight: 600; }
         #marketTable th, #marketTable td { padding: 7px 12px; text-align: right; border-top: 1px solid var(--rule); white-space: nowrap; }
         #marketTable :is(th, td):first-child { text-align: left; }
@@ -272,25 +272,23 @@
       <div id="market-panel" role="tabpanel" aria-labelledby="marketTab" hidden>
         <div class="market">
             <div class="market-head">
-                <p>What's listed for sale at +0, for items trading at 50M or more. Listings that climb usually mean people are crafting that item for XP. Traded 24h and a narrow spread show how easily an item sells. Break even is the cost to make, buying every input at the best ask with Artisan Tea and a Guzzling Pouch, or crafting an input when that's cheaper (hover to see which), plus the market's 4% fee on selling it. Profit lists at the best ask and Instant profit sells to the best bid.</p>
+                <p>Prices at +0 for items trading at 50M or more. Traded 24h and a narrow spread show how easily an item sells. Break even is the cost to make, buying every input at the best ask with Artisan Tea and a Guzzling Pouch, or crafting an input when that's cheaper (hover to see which), plus the market's 4% fee on selling it. Profit lists at the best ask and Instant profit sells to the best bid. Prices come from the community <a href="https://star-in-a-galaxy.github.io/mwi-market-observatory/">MWI Market Observatory</a>.</p>
                 <span id="marketTime"></span>
             </div>
             <div class="table-scroll" role="region" aria-labelledby="marketCaption" tabindex="0">
                 <table id="marketTable">
-                    <caption id="marketCaption">+0 order books, read hourly</caption>
+                    <caption id="marketCaption">+0 prices, from the game's public price file</caption>
                     <thead>
                         <tr>
                             <th scope="col"><button type="button" commandfor="marketTable" command="--sort">Item</button></th>
-                            <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="marketTable" command="--sort">Listed</button></th>
-                            <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">24h change</button></th>
-                            <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">7d change</button></th>
-                            <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Traded 24h</button></th>
+                            <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Price 24h</button></th>
+                            <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Price 7d</button></th>
+                            <th scope="col" data-type="number" aria-sort="descending"><button type="button" commandfor="marketTable" command="--sort">Traded 24h</button></th>
                             <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Avg price 24h</button></th>
                             <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Best ask</button></th>
                             <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Break even</button></th>
                             <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Profit</button></th>
                             <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Instant profit</button></th>
-                            <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Wanted</button></th>
                             <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Best bid</button></th>
                             <th scope="col" data-type="number"><button type="button" commandfor="marketTable" command="--sort">Spread</button></th>
                         </tr>
@@ -305,6 +303,8 @@
     </main>
 
     <script type="module">
+        import { TRENDS_URL, marketRows } from './market.js';
+
         // Series colours for dark and light grounds; looks declare which they are through color-scheme.
         const SERIES = {
             dark:  ["#9085e9", "#199e70", "#3987e5", "#d95926", "#c98500", "#d55181", "#2bb3c6", "#e66767", "#7fb23a", "#a89878"],
@@ -647,7 +647,7 @@
         $('clearBtn').addEventListener('click', () => { selected.clear(); renderPlayers(); renderChart(); });
         resetZoomBtn.addEventListener('click', () => { chart.resetZoom(); resetZoomBtn.hidden = true; });
 
-        // Market tab: +0 order books of expensive items, from /api/market.
+        // Market tab: +0 prices of expensive items, from the MWI Market Observatory (see market.js).
         const xpTab = $('xpTab'), marketTab = $('marketTab'), marketTable = $('marketTable');
         const marketBody = marketTable.tBodies[0];
         function onMarket() { return marketTab.ariaSelected === 'true'; }
@@ -668,18 +668,27 @@
         xpTab.addEventListener('click', () => selectTab(xpTab));
         marketTab.addEventListener('click', () => selectTab(marketTab));
 
-        const signed = new Intl.NumberFormat(undefined, { signDisplay: 'exceptZero', maximumFractionDigits: 0 });
+        const signedPercent = new Intl.NumberFormat(undefined, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 });
         const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
         const signedCompact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
         const SELL_FEE = 0.04; // the market's cut of each sale
         async function loadMarket() {
             const note = $('marketMessage');
             let m;
-            try { m = await api('/api/market'); }
+            try {
+                // A third-party file: no cookies or referrer go with it.
+                const get = async url => {
+                    const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return res.json();
+                };
+                const [trends, recipes] = await Promise.all([get(TRENDS_URL), get('recipes.json')]);
+                m = marketRows(trends, recipes);
+            }
             catch (e) { note.textContent = `Couldn't load the market: ${e.message}`; note.hidden = false; return; }
             note.hidden = m.items.length > 0;
-            note.textContent = 'No market data yet. The scraper reads the market once an hour, at half past.';
-            $('marketTime').textContent = m.latest ? `Read ${fullTime.format(new Date(m.latest))}` : '';
+            note.textContent = 'The price file has no items at 50M or more right now.';
+            $('marketTime').textContent = m.at ? `Prices from ${fullTime.format(new Date(m.at))}` : '';
 
             const cell = (text, value, cls) => {
                 const td = document.createElement('td');
@@ -688,12 +697,12 @@
                 if (cls) td.className = cls;
                 return td;
             };
-            const price = p => (p < 0 ? cell('none', -1, 'faint') : cell(compact.format(p), p));
+            const price = p => (p === null ? cell('none', -1, 'faint') : cell(compact.format(p), p));
             // Unknown changes sort below every real one.
-            const change = c => (c === null ? cell('–', -Infinity, 'faint') : cell(signed.format(c), c, c > 0 ? 'up' : c < 0 ? 'down' : ''));
+            const change = c => (c === null ? cell('–', -Infinity, 'faint') : cell(signedPercent.format(c), c, c > 0 ? 'up' : c < 0 ? 'down' : ''));
             // Break even: the cost to make, with inputs bought at the ask, or crafted from bought inputs when cheaper (made, in the tooltip),
             // plus the market's 4% fee on selling it: the price it breaks even at.
-            const breakEven = i => (i.makeCost === null || i.makeCost < 0 ? null : i.makeCost / (1 - SELL_FEE));
+            const breakEven = i => (i.makeCost === null ? null : i.makeCost / (1 - SELL_FEE));
             const makeCell = i => {
                 if (breakEven(i) === null) return cell('–', Infinity, 'faint');
                 const td = cell(compact.format(breakEven(i)), breakEven(i));
@@ -702,20 +711,20 @@
             };
             // Profit: selling at sellPrice (the best ask, or the best bid for an instant sale) minus the break-even price.
             const profitCell = (i, sellPrice) => {
-                if (breakEven(i) === null || sellPrice < 0) return cell('–', -Infinity, 'faint');
+                if (breakEven(i) === null || sellPrice === null) return cell('–', -Infinity, 'faint');
                 const p = sellPrice - breakEven(i);
                 return cell(signedCompact.format(p), p, p > 0 ? 'up' : 'down');
             };
             marketBody.replaceChildren(...m.items.map(i => {
                 const tr = document.createElement('tr');
-                const name = cell(pretty(i.item.split('/').pop()));
+                const name = cell(i.name);
                 name.title = i.item;
                 // Spread: what buying at the ask and selling straight back at the bid loses, as a share of the mid price.
-                const spread = i.ask > 0 && i.bid > 0 ? (i.ask - i.bid) / ((i.ask + i.bid) / 2) : null;
-                tr.append(name, cell(full.format(i.listed), i.listed), change(i.day), change(i.week),
-                    i.traded === null ? cell('–', -Infinity, 'faint') : cell(full.format(i.traded), i.traded, i.traded ? '' : 'faint'),
+                const spread = i.ask && i.bid ? (i.ask - i.bid) / ((i.ask + i.bid) / 2) : null;
+                tr.append(name, change(i.day), change(i.week),
+                    cell(full.format(i.traded), i.traded, i.traded ? '' : 'faint'),
                     i.avgPrice === null ? cell('–', -Infinity, 'faint') : cell(compact.format(i.avgPrice), i.avgPrice),
-                    price(i.ask), makeCell(i), profitCell(i, i.ask), profitCell(i, i.bid), cell(full.format(i.wanted), i.wanted), price(i.bid),
+                    price(i.ask), makeCell(i), profitCell(i, i.ask), profitCell(i, i.bid), price(i.bid),
                     spread === null ? cell('–', Infinity, 'faint') : cell(percent.format(spread), spread));
                 return tr;
             }));

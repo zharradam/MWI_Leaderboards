@@ -1,6 +1,6 @@
 // Refreshes recipes.json from the game's own data: run `node scraper/update-recipes.mjs` after a game update.
 // It logs in once with the secrets in scraper/.dev.vars (kicking that account's other sessions, like the scraper does).
-// recipes.json: { outputHrid: [outputCount, upgradeHrid or '', inputHrid, count, inputHrid, count, ...] }
+// public/recipes.json: { outputHrid: [outputCount, upgradeHrid or '', inputHrid, count, inputHrid, count, ...] }
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const dir = new URL('.', import.meta.url);
@@ -26,7 +26,7 @@ ws.onmessage = ({ data }) => {
     const out = a.outputItems[0];
     recipes[out.itemHrid] = [out.count, a.upgradeItemHrid || '', ...(a.inputItems ?? []).flatMap(i => [i.itemHrid, i.count])];
   }
-  writeFileSync(new URL('recipes.json', dir), JSON.stringify(recipes));
+  writeFileSync(new URL('../public/recipes.json', dir), JSON.stringify(recipes));
   console.log(`Saved ${Object.keys(recipes).length} recipes`);
 };
 ws.onerror = () => { console.error('WebSocket error: the access token or game version is probably stale'); process.exit(1); };
