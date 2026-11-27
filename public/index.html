@@ -109,7 +109,7 @@
         #status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--state); }
         #status[data-state="late"] { --state: var(--amber); }
         #status[data-state="down"] { --state: var(--caution); }
-        #status:empty { display: none; }
+        #status:empty, #status[hidden] { display: none; }
         #chart-box { position: relative; min-height: 0; }
 
         #message {
@@ -660,6 +660,7 @@
             }
             $('xp-panel').hidden = tab !== xpTab;
             $('market-panel').hidden = tab !== marketTab;
+            status.hidden = tab !== xpTab; // the badge is about the XP data; the Market tab shows its own time
             if (tab === marketTab) {
                 history.replaceState(null, '', '#market');
                 if (!marketLoaded) { marketLoaded = true; loadMarket(); setInterval(loadMarket, REFRESH_MS); }
