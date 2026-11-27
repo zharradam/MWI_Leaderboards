@@ -1,8 +1,11 @@
 # MWI Leaderboards
 
 Tracks XP gained per player on Milky Way Idle leaderboards and charts it. Everything runs on Cloudflare's free plan.
-The scraper is stopped (no cron in `scraper/wrangler.toml`): the game banned its account for automated market requests,
-so the XP chart shows data up to 26 Nov 2026.
+XP comes from the community [socko's Leaderboard Tracker](https://sockosnewcombattracker.pages.dev/): its
+`xp-gains.json` (every top-1000 player's total XP per skill) is republished about once a day, and the "Import XP"
+GitHub Actions workflow copies each new one into D1 (`scraper/import-xp.mjs`), so the chart is daily. The old
+game-connected scraper (`scraper/index.js`) is stopped, with no cron in `scraper/wrangler.toml`: the game banned its
+account for automated market requests. Its per-minute data up to 26 Nov 2026 stays until it ages out.
 
 A Market tab lists +0 prices of items trading at 50M or more, with each item's break-even price to craft. It needs no
 backend: the browser loads `trends.json` from the community [MWI Market Observatory](https://star-in-a-galaxy.github.io/mwi-market-observatory/),

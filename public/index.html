@@ -236,9 +236,8 @@
                     <select id="categorySelect" disabled></select>
                 </label>
                 <div class="modes" id="rangePicker" role="group" aria-label="Time range">
-                    <button class="mode" data-value="1">24h</button>
-                    <button class="mode" data-value="3">3d</button>
                     <button class="mode" data-value="7">7d</button>
+                    <button class="mode" data-value="14">14d</button>
                     <button class="mode" data-value="30">30d</button>
                 </div>
                 <div class="modes" id="viewPicker" role="group" aria-label="What the chart shows">
@@ -311,8 +310,8 @@
             light: ["#4a3aa7", "#1baf7a", "#2a78d6", "#eb6834", "#c98500", "#d55181", "#0b9bb0", "#e34948", "#5b8f1d", "#8a7a5c"],
         };
         const REFRESH_MS = 10 * 60 * 1000;
-        const LATE_MIN = 25, DOWN_MIN = 60; // new data lands whenever the game refreshes its boards: amber past 25 minutes, red past an hour
-        const SMOOTH = 5;                // XP per hour is averaged over this many points
+        const LATE_MIN = 30 * 60, DOWN_MIN = 54 * 60; // a day's XP lands about daily: amber past 30 hours, red past 54
+        const SMOOTH = 1;                // XP per hour is averaged over this many points (each is already a day's average)
 
         const $ = id => document.getElementById(id);
         const typeSelect = $('typeSelect'), categorySelect = $('categorySelect');
@@ -366,7 +365,7 @@
         // State lives in the URL hash (#type/category/days/view) so a view can be bookmarked.
         const [hashType, hashCategory, hashDays, hashView] = location.hash.slice(1).split('/');
         const saveHash = () => onMarket() || history.replaceState(null, '', `#${typeSelect.value}/${categorySelect.value}/${picked(rangePicker)}/${picked(viewPicker)}`);
-        pick(rangePicker, hashDays || 3);
+        pick(rangePicker, hashDays || 7);
         pick(viewPicker, hashView || 'total');
 
         async function loadCategories(preferred) {
@@ -415,14 +414,14 @@
         function renderStatus() {
             if (!data?.latest) { status.textContent = ''; return; }
             const minutes = Math.max(0, Math.round((Date.now() - Date.parse(data.latest)) / 60000));
-            const ago = minutes < 1 ? 'just now' : minutes < 90 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
+            const ago = minutes < 1 ? 'just now' : minutes < 90 ? `${minutes} min ago` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
             const state = minutes > DOWN_MIN ? 'down' : minutes > LATE_MIN ? 'late' : 'fresh';
             status.dataset.state = state;
             status.textContent = state === 'down' ? `No new data, last update ${ago}` : `Updated ${ago}`;
             status.title = {
-                fresh: 'The feed is up to date.',
-                late: 'The last few scrapes are late or were skipped.',
-                down: 'Nothing has arrived for over an hour. The scraper is probably failing: check the "Scrape leaderboards" workflow in GitHub Actions.',
+                fresh: "Up to date. XP comes from socko's Leaderboard Tracker, which updates about once a day.",
+                late: "socko's Leaderboard Tracker hasn't published today's XP yet.",
+                down: "Nothing new for over two days. Either socko's tracker has stopped, or the 'Import XP' workflow in GitHub Actions is failing.",
             }[state] + ` Last data: ${fullTime.format(new Date(data.latest))}.`;
         }
         setInterval(renderStatus, 60000); // keep the age and colour current between data refreshes

@@ -2,11 +2,11 @@
 //   GET /api/types
 //   GET /api/categories/:type
 //   GET /api/xp/:type/:category?days=7
-// Read-only: snapshots are written by the cron Worker in scraper/.
+// Read-only: snapshots are written by scraper/import-xp.mjs (daily, from socko's tracker); older ones by the game scraper.
 
-const RETENTION_DAYS = 30; // the scraper deletes anything older
-const POINTS_PER_CHART = 144; // every range is bucketed to about this many snapshots (24h at 10 min)
-const MIN_GAP_MS = 45 * 60000; // gains across longer gaps (missed runs) are dropped
+const RETENTION_DAYS = 30; // the importer deletes anything older
+const POINTS_PER_CHART = 144; // every range is bucketed to about this many snapshots
+const MIN_GAP_MS = 50 * 3600_000; // gains across longer gaps are dropped: snapshots are daily, sometimes a day late
 
 export async function onRequest({ request, env, params, waitUntil }) {
   const [route, a, b] = params.route ?? [];
@@ -49,9 +49,11 @@ async function categories(db, type) {
 }
 
 // XP gained per player between consecutive snapshots. XP totals are cumulative, so longer ranges
-// just read fewer snapshots (the last one in each time bucket) instead of every 10-minute scrape.
+// just read fewer snapshots (the last one in each time bucket). Snapshots up to MIN_GAP_MS before the range are read
+// too, so its first gain has one to count from.
 export async function xp(db, type, category, days) {
-  const since = new Date(Date.now() - days * 86400_000).toISOString();
+  const from = Date.now() - days * 86400_000;
+  const since = new Date(from - MIN_GAP_MS).toISOString();
   const bucketSeconds = Math.round(days * 86400 / POINTS_PER_CHART);
   const [snapshots, latest] = await db.batch([
     db.prepare(`SELECT MAX(fetched_at) AS fetched_at, rows FROM snapshots
@@ -60,11 +62,12 @@ export async function xp(db, type, category, days) {
       .bind(type, category, since, bucketSeconds),
     db.prepare(`SELECT MAX(fetched_at) AS latest FROM snapshots WHERE type = ? AND category = ?`).bind(type, category),
   ]);
-  return { latest: latest.results[0]?.latest ?? null, ...computeXp(snapshots.results, Math.max(MIN_GAP_MS, bucketSeconds * 2500)) };
+  return { latest: latest.results[0]?.latest ?? null, ...computeXp(snapshots.results, Math.max(MIN_GAP_MS, bucketSeconds * 2500), from) };
 }
 
-// snapshots: [{ fetched_at, rows: JSON [[name, totalXp], ...] }] oldest first.
-export function computeXp(snapshots, maxGapMs = MIN_GAP_MS) {
+// snapshots: [{ fetched_at, rows: JSON [[name, totalXp], ...] }] oldest first. Gains at snapshots before from (ms) are
+// only used as a starting point.
+export function computeXp(snapshots, maxGapMs = MIN_GAP_MS, from = -Infinity) {
   const prev = new Map(); // name -> { xp, t }
   const points = [];
   const elapsed = new Map(); // snapshot time -> ms since the snapshot before it
@@ -75,7 +78,7 @@ export function computeXp(snapshots, maxGapMs = MIN_GAP_MS) {
     prevT = t;
     for (const [name, total] of JSON.parse(snap.rows)) {
       const p = prev.get(name);
-      if (p && total >= p.xp && t - p.t <= maxGapMs) points.push({ name, t, y: total - p.xp });
+      if (p && total >= p.xp && t - p.t <= maxGapMs && t >= from) points.push({ name, t, y: total - p.xp });
       prev.set(name, { xp: total, t });
     }
   }
