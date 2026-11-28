@@ -156,28 +156,35 @@
         .tabs [aria-selected="true"] { color: var(--cf-accent-ink); }
         .tabs [aria-selected="true"]::after { content: ""; position: absolute; inset: auto 6px 0; border-block-end: 3px solid var(--accent); }
 
-        #market-panel { min-height: 0; overflow-y: auto; }
+        :is(#market-panel, #transmute-panel, #crafting-panel) { min-height: 0; overflow-y: auto; }
+        .data input, .data select { font: inherit; font-size: max(1rem, 1em); color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r); padding: 4px 8px; }
+        .data input { inline-size: 9ch; text-align: right; }
+        .data td:has(select) { text-align: left; }
+        .data tbody th { text-align: left; font-weight: 600; color: var(--ink); font-size: inherit; }
         .market { display: grid; gap: 12px; padding: 14px 20px 24px; }
         .market-filter { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--ink-soft); cursor: pointer; }
         .market-filter input { accent-color: var(--accent); }
         .market-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; color: var(--ink-soft); }
         .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); }
-        #marketTable { width: 100%; min-inline-size: 1060px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-        #marketTable caption { padding: 10px 12px; text-align: left; font-weight: 600; }
-        #marketTable th, #marketTable td { padding: 7px 12px; text-align: right; border-top: 1px solid var(--rule); white-space: nowrap; }
-        #marketTable :is(th, td):first-child { text-align: left; }
-        #marketTable th { color: var(--ink-soft); font-weight: 600; font-size: 13px; }
-        #marketTable th:has(> button) { padding: 0; }
-        #marketTable th button {
+        #marketTable { min-inline-size: 1060px; }
+        #craftTable { min-inline-size: 860px; }
+        #craftTable td:nth-child(2) { white-space: normal; text-align: left; min-inline-size: 16ch; }
+        .data { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        .data caption { padding: 10px 12px; text-align: left; font-weight: 600; }
+        .data th, .data td { padding: 7px 12px; text-align: right; border-top: 1px solid var(--rule); white-space: nowrap; }
+        .data :is(th, td):first-child { text-align: left; }
+        .data th { color: var(--ink-soft); font-weight: 600; font-size: 13px; }
+        .data th:has(> button) { padding: 0; }
+        .data th button {
             display: inline-flex; align-items: center; gap: 4px; width: 100%; min-height: 32px; padding: 7px 12px;
             font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
         }
-        #marketTable th:not(:first-child) button { justify-content: flex-end; }
-        #marketTable th button:hover { color: var(--ink); }
-        #marketTable th button::after { content: "\2195"; opacity: 0.35; }
-        #marketTable th[aria-sort="ascending"] button::after { content: "\2191"; opacity: 1; }
-        #marketTable th[aria-sort="descending"] button::after { content: "\2193"; opacity: 1; }
-        #marketTable tbody tr:hover { background: var(--sunk); }
+        .data th:not(:first-child) button { justify-content: flex-end; }
+        .data th button:hover { color: var(--ink); }
+        .data th button::after { content: "\2195"; opacity: 0.35; }
+        .data th[aria-sort="ascending"] button::after { content: "\2191"; opacity: 1; }
+        .data th[aria-sort="descending"] button::after { content: "\2193"; opacity: 1; }
+        .data tbody tr:hover { background: var(--sunk); }
         .up { color: var(--win); }
         .down { color: var(--caution); }
         .faint { color: var(--ink-faint); }
@@ -222,6 +229,8 @@
         <div class="tabs" focusgroup="tablist nomemory" role="tablist" aria-label="Views">
             <button type="button" role="tab" id="xpTab" aria-selected="true" focusgroupstart>XP</button>
             <button type="button" role="tab" id="marketTab" aria-selected="false">Market 50M+</button>
+            <button type="button" role="tab" id="transmuteTab" aria-selected="false">Transmute</button>
+            <button type="button" role="tab" id="craftingTab" aria-selected="false">Crafting</button>
         </div>
         <div id="status" role="status"></div>
         <!-- looks.js appends the Look picker and the light/dark button here -->
@@ -278,7 +287,7 @@
             </div>
             <label class="market-filter"><input type="checkbox" id="showCharms" checked> Show charms and Philosopher's items</label>
             <div class="table-scroll" role="region" aria-labelledby="marketCaption" tabindex="0">
-                <table id="marketTable">
+                <table id="marketTable" class="data">
                     <caption id="marketCaption">+0 prices, from the game's public price file</caption>
                     <thead>
                         <tr>
@@ -302,10 +311,56 @@
             <div class="sr-only" role="status" id="sortStatus"></div>
         </div>
       </div>
+
+      <div id="transmute-panel" role="tabpanel" aria-labelledby="transmuteTab" hidden>
+        <div class="market">
+            <p class="market-head">How many items to craft and transmute for the Butter of Proficiency, Branch of Insight and Thread of Expertise you want, and everything it takes to make them yourself, as on an Iron Cow that can't buy them. The cheapest item to transmute is picked for you: the one whose gathered materials are worth least, then the one needing fewest transmutes. Every craft uses Artisan Tea and a Guzzling Pouch. Luck decides how many transmutes it takes: "90% sure" is enough to get them all 9 times out of 10.</p>
+            <label class="market-filter"><input type="checkbox" id="catalyticTea"> Catalytic Tea (5% more successful transmutes)</label>
+            <div class="table-scroll" role="region" aria-labelledby="planCaption" tabindex="0">
+                <table id="planTable" class="data">
+                    <caption id="planCaption">What to transmute</caption>
+                    <thead>
+                        <tr><th scope="col">Item wanted</th><th scope="col">How many</th><th scope="col" id="planFrom">Transmute</th><th scope="col">Chance each</th><th scope="col">Transmutes (average)</th><th scope="col">Transmutes (90% sure)</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="table-scroll" role="region" aria-labelledby="materialsCaption" tabindex="0">
+                <table id="materialsTable" class="data">
+                    <caption id="materialsCaption">Everything to make them</caption>
+                    <thead>
+                        <tr><th scope="col">Item</th><th scope="col">How</th><th scope="col">Average</th><th scope="col">90% sure</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p id="transmuteMessage" hidden></p>
+        </div>
+      </div>
+
+      <div id="crafting-panel" role="tabpanel" aria-labelledby="craftingTab" hidden>
+        <div class="market">
+            <div class="market-head">
+                <p>Profit from crafting catalysts out of bought essences, with Artisan Tea and a Guzzling Pouch, less the market's 4% fee on selling. Instant buys the essences at the best ask and sells to the best bid. With orders places buy orders at the best bid and lists at the best ask: more profit, but you wait for both to fill. Per hour is at the base 10 seconds a craft, before speed bonuses.</p>
+                <span id="craftTime"></span>
+            </div>
+            <div class="table-scroll" role="region" aria-labelledby="craftCaption" tabindex="0">
+                <table id="craftTable" class="data">
+                    <caption id="craftCaption">Catalysts, per craft</caption>
+                    <thead>
+                        <tr><th scope="col">Catalyst</th><th scope="col">Essences</th><th scope="col">Cost (instant)</th><th scope="col">Cost (orders)</th><th scope="col">Best bid</th><th scope="col">Best ask</th><th scope="col">Profit (instant)</th><th scope="col">Profit (orders)</th><th scope="col">Per hour (orders)</th><th scope="col">Traded 24h</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <p id="craftMessage" hidden></p>
+        </div>
+      </div>
     </main>
 
     <script type="module">
-        import { TRENDS_URL, marketRows } from './market.js';
+        import { TRENDS_URL, SELL_FEE, marketRows, craftRows } from './market.js';
+        import { sources, itemsNeeded, materials } from './transmute.js';
 
         // Series colours for dark and light grounds; looks declare which they are through color-scheme.
         const SERIES = {
@@ -367,7 +422,7 @@
 
         // State lives in the URL hash (#type/category/days/view) so a view can be bookmarked.
         const [hashType, hashCategory, hashDays, hashView] = location.hash.slice(1).split('/');
-        const saveHash = () => onMarket() || history.replaceState(null, '', `#${typeSelect.value}/${categorySelect.value}/${picked(rangePicker)}/${picked(viewPicker)}`);
+        const saveHash = () => xpTab.ariaSelected !== 'true' || history.replaceState(null, '', `#${typeSelect.value}/${categorySelect.value}/${picked(rangePicker)}/${picked(viewPicker)}`);
         pick(rangePicker, hashDays || 7);
         pick(viewPicker, hashView || 'total');
 
@@ -649,43 +704,56 @@
         $('clearBtn').addEventListener('click', () => { selected.clear(); renderPlayers(); renderChart(); });
         resetZoomBtn.addEventListener('click', () => { chart.resetZoom(); resetZoomBtn.hidden = true; });
 
-        // Market tab: +0 prices of expensive items, from the MWI Market Observatory (see market.js).
-        const xpTab = $('xpTab'), marketTab = $('marketTab'), marketTable = $('marketTable');
+        // Tabs: the XP chart, and pages that load their data the first time they're opened (key = their #hash).
+        const xpTab = $('xpTab'), marketTable = $('marketTable');
         const marketBody = marketTable.tBodies[0];
-        function onMarket() { return marketTab.ariaSelected === 'true'; }
-        let marketLoaded = false;
+        const pages = [
+            { tab: $('marketTab'), panel: $('market-panel'), key: 'market', load: () => loadMarket(), refresh: true },
+            { tab: $('transmuteTab'), panel: $('transmute-panel'), key: 'transmute', load: () => loadTransmute() },
+            { tab: $('craftingTab'), panel: $('crafting-panel'), key: 'crafting', load: () => loadCrafting(), refresh: true },
+        ];
 
         function selectTab(tab) {
-            for (const t of [xpTab, marketTab]) {
+            for (const t of [xpTab, ...pages.map(p => p.tab)]) {
                 t.ariaSelected = t === tab;
                 t.toggleAttribute('focusgroupstart', t === tab);
             }
             $('xp-panel').hidden = tab !== xpTab;
-            $('market-panel').hidden = tab !== marketTab;
-            status.hidden = tab !== xpTab; // the badge is about the XP data; the Market tab shows its own time
-            if (tab === marketTab) {
-                history.replaceState(null, '', '#market');
-                if (!marketLoaded) { marketLoaded = true; loadMarket(); setInterval(loadMarket, REFRESH_MS); }
-            } else if (data) { saveHash(); renderChart(); } // a chart drawn while hidden has no size
+            status.hidden = tab !== xpTab; // the badge is about the XP data; the other tabs show their own time
+            for (const page of pages) {
+                page.panel.hidden = page.tab !== tab;
+                if (page.tab !== tab) continue;
+                history.replaceState(null, '', `#${page.key}`);
+                if (!page.loaded) { page.loaded = true; page.load(); if (page.refresh) setInterval(page.load, REFRESH_MS); }
+            }
+            if (tab === xpTab && data) { saveHash(); renderChart(); } // a chart drawn while hidden has no size
         }
-        xpTab.addEventListener('click', () => selectTab(xpTab));
-        marketTab.addEventListener('click', () => selectTab(marketTab));
+        for (const t of [xpTab, ...pages.map(p => p.tab)]) t.addEventListener('click', () => selectTab(t));
+
+        // Third-party files: no cookies or referrer go with them.
+        async function getJson(url) {
+            const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        }
+        function cell(text, value, cls) {
+            const td = document.createElement('td');
+            td.textContent = text;
+            if (value !== undefined) td.dataset.value = value;
+            if (cls) td.className = cls;
+            return td;
+        }
+        const itemName = hrid => pretty(hrid.split('/').pop()).replace(/ (Of|The) /g, m => m.toLowerCase());
+        const roundUp = n => Math.ceil(n - 1e-6) || 0; // 500.00000000000006 transmutes is 500; || 0 turns -0 into 0
 
         const signedPercent = new Intl.NumberFormat(undefined, { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1 });
         const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
         const signedCompact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
-        const SELL_FEE = 0.04; // the market's cut of each sale
         async function loadMarket() {
             const note = $('marketMessage');
             let m;
             try {
-                // A third-party file: no cookies or referrer go with it.
-                const get = async url => {
-                    const res = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    return res.json();
-                };
-                const [trends, recipes] = await Promise.all([get(TRENDS_URL), get('recipes.json')]);
+                const [trends, recipes] = await Promise.all([getJson(TRENDS_URL), getJson('recipes.json')]);
                 m = marketRows(trends, recipes);
             }
             catch (e) { note.textContent = `Couldn't load the market: ${e.message}`; note.hidden = false; return; }
@@ -693,13 +761,6 @@
             note.textContent = 'The price file has no items at 50M or more right now.';
             $('marketTime').textContent = m.at ? `Prices from ${fullTime.format(new Date(m.at))}` : '';
 
-            const cell = (text, value, cls) => {
-                const td = document.createElement('td');
-                td.textContent = text;
-                if (value !== undefined) td.dataset.value = value;
-                if (cls) td.className = cls;
-                return td;
-            };
             const price = p => (p === null ? cell('none', -1, 'faint') : cell(compact.format(p), p));
             // Unknown changes sort below every real one.
             const change = c => (c === null ? cell('–', -Infinity, 'faint') : cell(signedPercent.format(c), c, c > 0 ? 'up' : c < 0 ? 'down' : ''));
@@ -764,7 +825,118 @@
             $('sortStatus').textContent = `Sorted by ${e.source.textContent.trim()}, ${direction}, ${n} rows`;
         });
 
-        if (hashType === 'market') selectTab(marketTab);
+        // Transmute tab: what to craft and transmute for the items wanted (see transmute.js). Prices only rank the
+        // items to transmute; the counts don't depend on them.
+        const TARGETS = ['/items/butter_of_proficiency', '/items/branch_of_insight', '/items/thread_of_expertise'];
+        const catalyticTea = $('catalyticTea');
+        const count = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+        const chanceFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
+        let transmuteData = null; // { transmute, recipes, value }
+        async function loadTransmute() {
+            const note = $('transmuteMessage');
+            try {
+                const [transmute, recipes, trends] = await Promise.all([getJson('transmute.json'), getJson('recipes.json'), getJson(TRENDS_URL)]);
+                const prices = new Map(trends.items.map(i => {
+                    const day = i.levels?.['0']?.['24h'];
+                    return [`/items/${i.slug}`, day?.vwap?.price ?? day?.ask?.price ?? null];
+                }));
+                transmuteData = { transmute, recipes, value: hrid => prices.get(hrid) };
+            }
+            catch (e) { note.textContent = `Couldn't load the game data: ${e.message}`; note.hidden = false; return; }
+            note.hidden = true;
+            const body = $('planTable').tBodies[0];
+            body.replaceChildren(...TARGETS.map(target => {
+                const key = target.split('/').pop(), tr = document.createElement('tr');
+                tr.dataset.target = target;
+                const head = document.createElement('th');
+                head.scope = 'row';
+                head.id = `want-${key}-name`;
+                const label = document.createElement('label');
+                label.htmlFor = `want-${key}`;
+                label.textContent = itemName(target);
+                head.append(label);
+                const input = Object.assign(document.createElement('input'), { type: 'number', id: `want-${key}`, name: key, min: 0, step: 1, value: 0, inputMode: 'numeric' });
+                const select = Object.assign(document.createElement('select'), { id: `from-${key}`, name: `from-${key}` });
+                select.setAttribute('aria-labelledby', `planFrom ${head.id}`);
+                tr.append(head, document.createElement('td'), document.createElement('td'), cell(''), cell(''), cell(''));
+                tr.cells[1].append(input);
+                tr.cells[2].append(select);
+                return tr;
+            }));
+            fillSources();
+            planTransmute();
+        }
+
+        // The items that can transmute into each target, cheapest first (re-ranked when the tea changes the odds).
+        function fillSources() {
+            const { transmute, recipes, value } = transmuteData;
+            for (const tr of $('planTable').tBodies[0].rows) {
+                const select = tr.cells[2].querySelector('select'), keep = select.value;
+                const list = sources(transmute, recipes, tr.dataset.target, value, catalyticTea.checked ? 1.05 : 1);
+                select.replaceChildren(...list.map(s => new Option(`${itemName(s.item)} (1 in ${count.format(1 / s.chance)})`, s.item)));
+                select.sources = new Map(list.map(s => [s.item, s]));
+                if (select.sources.has(keep)) select.value = keep;
+            }
+        }
+
+        function planTransmute() {
+            const { recipes } = transmuteData;
+            const average = new Map(), sure = new Map(); // hrid -> quantity
+            for (const tr of $('planTable').tBodies[0].rows) {
+                const wanted = Math.max(0, Math.floor(Number(tr.cells[1].querySelector('input').value) || 0));
+                const select = tr.cells[2].querySelector('select'), source = select.sources.get(select.value);
+                const needed = itemsNeeded(wanted, source.chance);
+                tr.cells[3].textContent = chanceFormat.format(source.chance);
+                tr.cells[4].textContent = count.format(roundUp(needed.mean));
+                tr.cells[5].textContent = count.format(needed.sure);
+                if (wanted) {
+                    materials(recipes, source.item, needed.mean, average);
+                    materials(recipes, source.item, needed.sure, sure);
+                }
+            }
+            // Crafted items first, in the order they're made from, then what to gather.
+            const items = [...average.keys()].sort((a, b) => Boolean(recipes[b]) - Boolean(recipes[a]));
+            $('materialsTable').tBodies[0].replaceChildren(...items.map(hrid => {
+                const tr = document.createElement('tr'), name = document.createElement('th');
+                name.scope = 'row';
+                name.textContent = itemName(hrid);
+                tr.append(name, cell(recipes[hrid] ? 'Craft' : 'Gather', undefined, 'faint'),
+                    cell(count.format(roundUp(average.get(hrid)))), cell(count.format(roundUp(sure.get(hrid)))));
+                return tr;
+            }));
+        }
+        $('planTable').addEventListener('input', () => transmuteData && planTransmute());
+        $('planTable').addEventListener('change', () => transmuteData && planTransmute());
+        catalyticTea.addEventListener('change', () => { if (transmuteData) { fillSources(); planTransmute(); } });
+
+        // Crafting tab: profit from catalysts made of bought essences (see craftRows in market.js).
+        async function loadCrafting() {
+            const note = $('craftMessage');
+            let rows, at;
+            try {
+                const [trends, recipes] = await Promise.all([getJson(TRENDS_URL), getJson('recipes.json')]);
+                rows = craftRows(trends, recipes, Object.keys(recipes).filter(h => /^\/items\/catalyst_of_/.test(h)));
+                at = trends.generatedAt;
+            }
+            catch (e) { note.textContent = `Couldn't load the prices: ${e.message}`; note.hidden = false; return; }
+            note.hidden = true;
+            $('craftTime').textContent = at ? `Prices from ${fullTime.format(new Date(at))}` : '';
+            const money = n => (n === null ? cell('–', undefined, 'faint') : cell(full.format(n)));
+            const profit = n => (n === null ? cell('–', undefined, 'faint') : cell(signed.format(n), n, n > 0 ? 'up' : 'down'));
+            $('craftTable').tBodies[0].replaceChildren(...rows.map(r => {
+                const tr = document.createElement('tr'), name = document.createElement('th');
+                name.scope = 'row';
+                name.textContent = itemName(r.item);
+                const essences = cell(r.inputs.map(([h, c]) => `${c.toFixed(2)} ${itemName(h).replace(/ Essence$/, '')}`).join(', '), undefined, 'faint');
+                tr.append(name, essences, money(r.costAsk), money(r.costBid), money(r.bid), money(r.ask),
+                    profit(r.instant), profit(r.patient), profit(r.perHour), cell(full.format(r.traded)));
+                return tr;
+            }));
+        }
+        const signed = new Intl.NumberFormat(undefined, { signDisplay: 'exceptZero', maximumFractionDigits: 0 });
+
+        const startPage = pages.find(p => p.key === hashType);
+        if (startPage) selectTab(startPage.tab);
         init();
     </script>
 </body>

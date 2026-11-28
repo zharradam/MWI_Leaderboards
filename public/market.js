@@ -4,7 +4,7 @@
 export const TRENDS_URL = 'https://star-in-a-galaxy.github.io/mwi-market-observatory/data/public/trends.json';
 const MIN_PRICE = 50_000_000; // only +0 items whose best ask or bid is at least this
 
-const ARTISAN = 1 - 0.1 * 1.1; // Artisan Tea's 10% fewer inputs, 10% better with a Guzzling Pouch; not the upgrade item
+export const ARTISAN = 1 - 0.1 * 1.1; // Artisan Tea's 10% fewer inputs, 10% better with a Guzzling Pouch; not the upgrade item
 // An input is only crafted when that takes at most this many of any one material (count needed x its recipe's count):
 // 10 Sighted Bracers (1 Magnifying Glass each) or a Watchful Relic (100s) yes, 30 Umbral Bracers (72 leather each) no.
 const MAKE_MAX_MATERIAL = 500;
@@ -50,4 +50,30 @@ export function marketRows(trends, recipes) {
     });
   }
   return { at: trends.generatedAt, items };
+}
+
+export const SELL_FEE = 0.04; // the market's cut of each sale
+const CRAFT_SECONDS = 10; // a catalyst craft at base speed, before equipment and level bonuses
+
+// Profit from crafting each item in items (hrids) out of bought inputs, at +0. Inputs are bought instantly at the ask or
+// with buy orders at the bid; the item sells instantly to the bid or is listed at the ask, less SELL_FEE. Resolves
+// [{ item, name, inputs: [[hrid, count]], costAsk, costBid, ask, bid, instant, patient, perHour, traded }], with null
+// for anything that has no price.
+export function craftRows(trends, recipes, items) {
+  const levels = new Map(trends.items.map(i => [`/items/${i.slug}`, i]));
+  const day = hrid => levels.get(hrid)?.levels?.['0']?.['24h'];
+  const price = (hrid, side) => day(hrid)?.[side]?.price ?? null;
+  return items.map(item => {
+    const [outputs, , ...ins] = recipes[item];
+    const inputs = [];
+    for (let i = 0; i < ins.length; i += 2) inputs.push([ins[i], ARTISAN * ins[i + 1] / outputs]);
+    const cost = side => inputs.some(([h]) => price(h, side) === null) ? null : inputs.reduce((n, [h, c]) => n + c * price(h, side), 0);
+    const costAsk = cost('ask'), costBid = cost('bid'), ask = price(item, 'ask'), bid = price(item, 'bid');
+    const instant = costAsk === null || bid === null ? null : bid * (1 - SELL_FEE) - costAsk;
+    const patient = costBid === null || ask === null ? null : ask * (1 - SELL_FEE) - costBid;
+    return {
+      item, name: levels.get(item)?.name ?? item, inputs, costAsk, costBid, ask, bid, instant, patient,
+      perHour: patient === null ? null : patient * 3600 / CRAFT_SECONDS, traded: day(item)?.vol ?? 0,
+    };
+  });
 }

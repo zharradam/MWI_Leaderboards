@@ -9,9 +9,14 @@ account for automated market requests. Its per-minute data up to 26 Nov 2026 sta
 
 A Market tab lists +0 prices of items trading at 50M or more, with each item's break-even price to craft. It needs no
 backend: the browser loads `trends.json` from the community [MWI Market Observatory](https://star-in-a-galaxy.github.io/mwi-market-observatory/),
-an archive of the game's public price file, and works the numbers out in `public/market.js`. Recipes are in
-`public/recipes.json`; after a game update, refresh them with `node scraper/update-recipes.mjs` (it logs into the game
-once with `scraper/.dev.vars`).
+an archive of the game's public price file, and works the numbers out in `public/market.js`. The same prices drive a
+Crafting tab (profit from catalysts made of bought essences). A Transmute tab (`public/transmute.js`) works out what
+to craft and transmute for Butter of Proficiency, Branch of Insight and Thread of Expertise, and every material that
+takes, for Iron Cow players.
+
+Recipes and transmute tables are in `public/recipes.json` and `public/transmute.json`. After a game update, refresh them
+with `node scraper/update-recipes.mjs`, which reads the public copy of the game data kept by the community
+[Milkonomy](https://github.com/Polokikiki/Milkonomy) calculator (nothing logs into the game).
 
 ```
 Cloudflare Worker (cron, 1 min)           Cloudflare Pages (pages.dev)

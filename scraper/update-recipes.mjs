@@ -1,32 +1,32 @@
-// Refreshes recipes.json from the game's own data: run `node scraper/update-recipes.mjs` after a game update.
-// It logs in once with the secrets in scraper/.dev.vars (kicking that account's other sessions, like the scraper does).
-// public/recipes.json: { outputHrid: [outputCount, upgradeHrid or '', inputHrid, count, inputHrid, count, ...] }
-import { readFileSync, writeFileSync } from 'node:fs';
+// Refreshes public/recipes.json and public/transmute.json from the game's client data: run
+// `node scraper/update-recipes.mjs` after a game update. The data comes from the public copy the community Milkonomy
+// calculator keeps on GitHub, so nothing logs into the game (that got the old scraper's account banned).
+//   recipes.json:   { outputHrid: [outputCount, upgradeHrid or '', inputHrid, count, inputHrid, count, ...] }
+//   transmute.json: { itemHrid: [successRate, outputHrid, dropRate, outputHrid, dropRate, ...] }
+import { writeFileSync } from 'node:fs';
 
-const dir = new URL('.', import.meta.url);
-const env = Object.fromEntries(readFileSync(new URL('.dev.vars', dir), 'utf8').split(/\r?\n/)
-  .filter(line => line.includes('='))
-  .map(line => line.split(/=(.*)/).map(s => s.trim().replace(/^"|"$/g, ''))));
-// An old versionTimestamp makes the game send its client data (recipes, items, ...) first.
-const url = 'wss://api.milkywayidle.com/ws?' + new URLSearchParams({
-  hash: env.MWI_HASH, characterId: env.MWI_CHARACTER_ID, gameVersion: env.MWI_GAME_VERSION, versionTimestamp: '0', lang: 'en', isSteam: '0',
-});
-const ws = new WebSocket(url, { headers: { Cookie: `accessToken=${env.MWI_ACCESS_TOKEN}`, Origin: 'https://www.milkywayidle.com' } });
-const timer = setTimeout(() => { console.error('No client data after 30 s'); process.exit(1); }, 30_000);
+const SOURCE = 'https://raw.githubusercontent.com/Polokikiki/Milkonomy/main/public/data/data.json';
+const res = await fetch(SOURCE);
+if (!res.ok) throw new Error(`${SOURCE}: HTTP ${res.status}`);
+const data = await res.json();
+if (!data.actionDetailMap || !data.itemDetailMap) throw new Error('Not game client data: its format may have changed');
 
-ws.onmessage = ({ data }) => {
-  if (!data.startsWith('{"type":"init_client_data"')) return;
-  clearTimeout(timer);
-  ws.close();
-  // Only skills Artisan Tea works in: their recipes have fixed inputs and one output.
-  const types = ['cheesesmithing', 'crafting', 'tailoring', 'cooking', 'brewing'].map(t => `/action_types/${t}`);
-  const recipes = {};
-  for (const a of Object.values(JSON.parse(data).actionDetailMap)) {
-    if (!types.includes(a.type) || a.outputItems?.length !== 1) continue;
-    const out = a.outputItems[0];
-    recipes[out.itemHrid] = [out.count, a.upgradeItemHrid || '', ...(a.inputItems ?? []).flatMap(i => [i.itemHrid, i.count])];
-  }
-  writeFileSync(new URL('../public/recipes.json', dir), JSON.stringify(recipes));
-  console.log(`Saved ${Object.keys(recipes).length} recipes`);
-};
-ws.onerror = () => { console.error('WebSocket error: the access token or game version is probably stale'); process.exit(1); };
+// Only skills Artisan Tea works in: their recipes have fixed inputs and one output.
+const types = ['cheesesmithing', 'crafting', 'tailoring', 'cooking', 'brewing'].map(t => `/action_types/${t}`);
+const recipes = {};
+for (const a of Object.values(data.actionDetailMap)) {
+  if (!types.includes(a.type) || a.outputItems?.length !== 1) continue;
+  const out = a.outputItems[0];
+  recipes[out.itemHrid] = [out.count, a.upgradeItemHrid || '', ...(a.inputItems ?? []).flatMap(i => [i.itemHrid, i.count])];
+}
+
+const transmute = {};
+for (const [hrid, item] of Object.entries(data.itemDetailMap)) {
+  const a = item.alchemyDetail;
+  if (a?.transmuteDropTable?.length) transmute[hrid] = [a.transmuteSuccessRate, ...a.transmuteDropTable.flatMap(d => [d.itemHrid, d.dropRate])];
+}
+
+const out = name => new URL(`../public/${name}`, import.meta.url);
+writeFileSync(out('recipes.json'), JSON.stringify(recipes));
+writeFileSync(out('transmute.json'), JSON.stringify(transmute));
+console.log(`Saved ${Object.keys(recipes).length} recipes and ${Object.keys(transmute).length} transmutes (game ${data.gameVersion})`);
