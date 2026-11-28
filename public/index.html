@@ -169,7 +169,8 @@
         .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); }
         #marketTable { min-inline-size: 1060px; }
         #craftTable { min-inline-size: 860px; }
-        #craftTable td:nth-child(2) { white-space: normal; text-align: left; min-inline-size: 16ch; }
+        #craftTable :is(th, td):nth-child(2) { text-align: left; }
+        #craftTable td:nth-child(2) { white-space: normal; min-inline-size: 16ch; }
         .data { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
         .data caption { padding: 10px 12px; text-align: left; font-weight: 600; }
         .data th, .data td { padding: 7px 12px; text-align: right; border-top: 1px solid var(--rule); white-space: nowrap; }
@@ -345,14 +346,14 @@
       <div id="crafting-panel" role="tabpanel" aria-labelledby="craftingTab" hidden>
         <div class="market">
             <div class="market-head">
-                <p>Profit from crafting catalysts out of bought essences, with Artisan Tea and a Guzzling Pouch, less the market's 4% fee on selling. Instant buys the essences at the best ask and sells to the best bid. With orders places buy orders at the best bid and lists at the best ask: more profit, but you wait for both to fill. Per hour is at the base 10 seconds a craft, before speed bonuses.</p>
+                <p>Profit from crafting catalysts out of bought essences, with Artisan Tea and a Guzzling Pouch, less the market's 4% fee on selling. Instant buys the essences at the best ask and sells to the best bid. With orders places buy orders at the best bid and lists at the best ask: more profit, but you wait for both to fill. Per hour and Crafting XP/h are at the base 10 seconds a craft, before your equipment, tea and level speed-ups, so they're for comparing catalysts rather than your own rates.</p>
                 <span id="craftTime"></span>
             </div>
             <div class="table-scroll" role="region" aria-labelledby="craftCaption" tabindex="0">
                 <table id="craftTable" class="data">
                     <caption id="craftCaption">Catalysts, per craft</caption>
                     <thead>
-                        <tr><th scope="col">Catalyst</th><th scope="col">Essences</th><th scope="col">Cost (instant)</th><th scope="col">Cost (orders)</th><th scope="col">Best bid</th><th scope="col">Best ask</th><th scope="col">Profit (instant)</th><th scope="col">Profit (orders)</th><th scope="col">Per hour (orders)</th><th scope="col">Traded 24h</th></tr>
+                        <tr><th scope="col">Catalyst</th><th scope="col">Essences</th><th scope="col">Cost (instant)</th><th scope="col">Cost (orders)</th><th scope="col">Best bid</th><th scope="col">Best ask</th><th scope="col">Profit (instant)</th><th scope="col">Profit (orders)</th><th scope="col">Per hour (orders)</th><th scope="col">Crafting XP/h</th><th scope="col">Traded 24h</th></tr>
                     </thead>
                     <tbody></tbody>
                 </table>
@@ -924,8 +925,8 @@
             const note = $('craftMessage');
             let rows, at;
             try {
-                const [trends, recipes] = await Promise.all([getJson(TRENDS_URL), getJson('recipes.json')]);
-                rows = craftRows(trends, recipes, Object.keys(recipes).filter(h => /^\/items\/catalyst_of_/.test(h)));
+                const [trends, recipes, actions] = await Promise.all([getJson(TRENDS_URL), getJson('recipes.json'), getJson('actions.json')]);
+                rows = craftRows(trends, recipes, actions, Object.keys(recipes).filter(h => /^\/items\/catalyst_of_/.test(h)));
                 at = trends.generatedAt;
             }
             catch (e) { note.textContent = `Couldn't load the prices: ${e.message}`; note.hidden = false; return; }
@@ -939,7 +940,7 @@
                 name.textContent = itemName(r.item);
                 const essences = cell(r.inputs.map(([h, c]) => `${c.toFixed(2)} ${itemName(h).replace(/ Essence$/, '')}`).join(', '), undefined, 'faint');
                 tr.append(name, essences, money(r.costAsk), money(r.costBid), money(r.bid), money(r.ask),
-                    profit(r.instant), profit(r.patient), profit(r.perHour), cell(full.format(r.traded)));
+                    profit(r.instant), profit(r.patient), profit(r.perHour), cell(full.format(r.xpPerHour)), cell(full.format(r.traded)));
                 return tr;
             }));
         }

@@ -46,10 +46,11 @@ test('catalyst rows: costs from bought inputs with Artisan Tea, profits less the
     { slug: 'ess_a', levels: level(50, 40) },
     { slug: 'ess_b', levels: level(60, null) },
   ] };
-  const [row] = craftRows(trends, { '/items/cat': [1, '', '/items/ess_a', 5, '/items/ess_b', 5] }, ['/items/cat']);
+  const [row] = craftRows(trends, { '/items/cat': [1, '', '/items/ess_a', 5, '/items/ess_b', 5] }, { '/items/cat': [200, 10] }, ['/items/cat']);
   assert.ok(Math.abs(row.costAsk - 0.89 * 5 * (50 + 60)) < 1e-9);
   assert.equal(row.costBid, null); // ess_b has no buy orders
   assert.ok(Math.abs(row.instant - (900 * 0.96 - row.costAsk)) < 1e-9);
   assert.equal(row.patient, null);
   assert.equal(row.traded, 5);
+  assert.equal(row.xpPerHour, 72000); // 200 XP a craft, 360 crafts an hour
 });

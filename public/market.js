@@ -53,18 +53,19 @@ export function marketRows(trends, recipes) {
 }
 
 export const SELL_FEE = 0.04; // the market's cut of each sale
-const CRAFT_SECONDS = 10; // a catalyst craft at base speed, before equipment and level bonuses
-
 // Profit from crafting each item in items (hrids) out of bought inputs, at +0. Inputs are bought instantly at the ask or
-// with buy orders at the bid; the item sells instantly to the bid or is listed at the ask, less SELL_FEE. Resolves
-// [{ item, name, inputs: [[hrid, count]], costAsk, costBid, ask, bid, instant, patient, perHour, traded }], with null
-// for anything that has no price.
-export function craftRows(trends, recipes, items) {
+// with buy orders at the bid; the item sells instantly to the bid or is listed at the ask, less SELL_FEE. actions
+// (actions.json) gives each craft's XP and base seconds, so perHour (profit with orders) and xpPerHour are at base
+// speed, before equipment, tea and level bonuses: good for comparing crafts, not your own rates. Resolves
+// [{ item, name, inputs: [[hrid, count]], costAsk, costBid, ask, bid, instant, patient, perHour, xpPerHour, traded }],
+// with null for anything that has no price.
+export function craftRows(trends, recipes, actions, items) {
   const levels = new Map(trends.items.map(i => [`/items/${i.slug}`, i]));
   const day = hrid => levels.get(hrid)?.levels?.['0']?.['24h'];
   const price = (hrid, side) => day(hrid)?.[side]?.price ?? null;
   return items.map(item => {
     const [outputs, , ...ins] = recipes[item];
+    const [xp, seconds] = actions[item];
     const inputs = [];
     for (let i = 0; i < ins.length; i += 2) inputs.push([ins[i], ARTISAN * ins[i + 1] / outputs]);
     const cost = side => inputs.some(([h]) => price(h, side) === null) ? null : inputs.reduce((n, [h, c]) => n + c * price(h, side), 0);
@@ -73,7 +74,7 @@ export function craftRows(trends, recipes, items) {
     const patient = costBid === null || ask === null ? null : ask * (1 - SELL_FEE) - costBid;
     return {
       item, name: levels.get(item)?.name ?? item, inputs, costAsk, costBid, ask, bid, instant, patient,
-      perHour: patient === null ? null : patient * 3600 / CRAFT_SECONDS, traded: day(item)?.vol ?? 0,
+      perHour: patient === null ? null : patient * 3600 / seconds, xpPerHour: xp * 3600 / seconds, traded: day(item)?.vol ?? 0,
     };
   });
 }
