@@ -2,8 +2,8 @@
 // transmute.json: { itemHrid: [successRate, outputHrid, dropRate, ...] }; recipes.json: see scraper/update-recipes.mjs.
 import { ARTISAN } from './market.js';
 
-// Every item whose transmute can give target, with its chance per transmute (success x drop rate) times boost
-// (e.g. 1.05 with Catalytic Tea). Cheapest first: by effort, the value(hrid) of the gathered materials that go into
+// Every item whose transmute can give target, with its success rate times boost (1 + 0.05 for Catalytic Tea + 0.15 for a
+// Catalyst of Transmutation, as the community calculators add them) and its chance per transmute (success x drop rate). Cheapest first: by effort, the value(hrid) of the gathered materials that go into
 // one target (market prices stand in for gathering time), then by fewest transmutes. Only craftable items count: the
 // rest (like butter, branch and thread, which transmute into each other) can't be made to order.
 export function sources(transmute, recipes, target, value, boost = 1) {
@@ -11,7 +11,8 @@ export function sources(transmute, recipes, target, value, boost = 1) {
   for (const [item, [rate, ...drops]] of Object.entries(transmute)) {
     if (!recipes[item]) continue;
     for (let i = 0; i < drops.length; i += 2) {
-      if (drops[i] === target) list.push({ item, chance: Math.min(1, rate * boost) * drops[i + 1] });
+      const success = Math.min(1, rate * boost);
+      if (drops[i] === target) list.push({ item, success, chance: success * drops[i + 1] });
     }
   }
   const effort = s => [...materials(recipes, s.item, 1 / s.chance)].reduce((n, [h, q]) => n + (recipes[h] ? 0 : q * (value(h) ?? 0)), 0);

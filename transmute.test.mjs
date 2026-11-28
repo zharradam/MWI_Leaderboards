@@ -35,6 +35,7 @@ test('sources: cheapest gathered materials per target first, then fewest transmu
   };
   const list = sources(transmute, recipes, '/items/butter', () => 1000, 1.05);
   assert.deepEqual(list.map(s => s.item), ['/items/sword', '/items/bulwark']); // a sword's chance needs far less milk
+  assert.equal(list[0].success, 0.5 * 1.05);
   assert.equal(list[0].chance, 0.5 * 1.05 * 0.1);
 });
 

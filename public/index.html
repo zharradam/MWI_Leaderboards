@@ -164,6 +164,7 @@
         .market { display: grid; gap: 12px; padding: 14px 20px 24px; }
         .market-filter { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--ink-soft); cursor: pointer; }
         .market-filter input { accent-color: var(--accent); }
+        .market-filters { display: flex; flex-wrap: wrap; gap: 8px 20px; }
         .market-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; color: var(--ink-soft); }
         .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); }
         #marketTable { min-inline-size: 1060px; }
@@ -315,7 +316,10 @@
       <div id="transmute-panel" role="tabpanel" aria-labelledby="transmuteTab" hidden>
         <div class="market">
             <p class="market-head">How many items to craft and transmute for the Butter of Proficiency, Branch of Insight and Thread of Expertise you want, and everything it takes to make them yourself, as on an Iron Cow that can't buy them. The cheapest item to transmute is picked for you: the one whose gathered materials are worth least, then the one needing fewest transmutes. Every craft uses Artisan Tea and a Guzzling Pouch. Luck decides how many transmutes it takes: "90% sure" is enough to get them all 9 times out of 10.</p>
-            <label class="market-filter"><input type="checkbox" id="catalyticTea"> Catalytic Tea (5% more successful transmutes)</label>
+            <div class="market-filters">
+                <label class="market-filter"><input type="checkbox" id="catalyticTea" checked> Catalytic Tea (success rate +5%)</label>
+                <label class="market-filter"><input type="checkbox" id="transmuteCatalyst" checked> Catalyst of Transmutation (success rate +15%; one used up per success, listed below)</label>
+            </div>
             <div class="table-scroll" role="region" aria-labelledby="planCaption" tabindex="0">
                 <table id="planTable" class="data">
                     <caption id="planCaption">What to transmute</caption>
@@ -828,7 +832,9 @@
         // Transmute tab: what to craft and transmute for the items wanted (see transmute.js). Prices only rank the
         // items to transmute; the counts don't depend on them.
         const TARGETS = ['/items/butter_of_proficiency', '/items/branch_of_insight', '/items/thread_of_expertise'];
-        const catalyticTea = $('catalyticTea');
+        const catalyticTea = $('catalyticTea'), transmuteCatalyst = $('transmuteCatalyst');
+        const CATALYST = '/items/catalyst_of_transmutation';
+        const boost = () => 1 + (catalyticTea.checked ? 0.05 : 0) + (transmuteCatalyst.checked ? 0.15 : 0);
         const count = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
         const chanceFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
         let transmuteData = null; // { transmute, recipes, value }
@@ -872,7 +878,7 @@
             const { transmute, recipes, value } = transmuteData;
             for (const tr of $('planTable').tBodies[0].rows) {
                 const select = tr.cells[2].querySelector('select'), keep = select.value;
-                const list = sources(transmute, recipes, tr.dataset.target, value, catalyticTea.checked ? 1.05 : 1);
+                const list = sources(transmute, recipes, tr.dataset.target, value, boost());
                 select.replaceChildren(...list.map(s => new Option(`${itemName(s.item)} (1 in ${count.format(1 / s.chance)})`, s.item)));
                 select.sources = new Map(list.map(s => [s.item, s]));
                 if (select.sources.has(keep)) select.value = keep;
@@ -892,6 +898,10 @@
                 if (wanted) {
                     materials(recipes, source.item, needed.mean, average);
                     materials(recipes, source.item, needed.sure, sure);
+                    if (transmuteCatalyst.checked) { // one used up per successful transmute
+                        materials(recipes, CATALYST, needed.mean * source.success, average);
+                        materials(recipes, CATALYST, needed.sure * source.success, sure);
+                    }
                 }
             }
             // Crafted items first, in the order they're made from, then what to gather.
@@ -907,7 +917,7 @@
         }
         $('planTable').addEventListener('input', () => transmuteData && planTransmute());
         $('planTable').addEventListener('change', () => transmuteData && planTransmute());
-        catalyticTea.addEventListener('change', () => { if (transmuteData) { fillSources(); planTransmute(); } });
+        for (const box of [catalyticTea, transmuteCatalyst]) box.addEventListener('change', () => { if (transmuteData) { fillSources(); planTransmute(); } });
 
         // Crafting tab: profit from catalysts made of bought essences (see craftRows in market.js).
         async function loadCrafting() {
