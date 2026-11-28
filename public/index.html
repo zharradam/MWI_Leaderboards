@@ -158,6 +158,8 @@
 
         #market-panel { min-height: 0; overflow-y: auto; }
         .market { display: grid; gap: 12px; padding: 14px 20px 24px; }
+        .market-filter { display: inline-flex; align-items: center; gap: 8px; justify-self: start; color: var(--ink-soft); cursor: pointer; }
+        .market-filter input { accent-color: var(--accent); }
         .market-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; color: var(--ink-soft); }
         .table-scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); }
         #marketTable { width: 100%; min-inline-size: 1060px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -274,6 +276,7 @@
                 <p>Prices at +0 for items trading at 50M or more. Traded 24h and a narrow spread show how easily an item sells. Break even is the cost to make, buying every input at the best ask with Artisan Tea and a Guzzling Pouch, or crafting an input when that's cheaper (hover to see which), plus the market's 4% fee on selling it. Profit lists at the best ask and Instant profit sells to the best bid. Prices come from the community <a href="https://star-in-a-galaxy.github.io/mwi-market-observatory/">MWI Market Observatory</a>.</p>
                 <span id="marketTime"></span>
             </div>
+            <label class="market-filter"><input type="checkbox" id="showCharms" checked> Show charms and Philosopher's items</label>
             <div class="table-scroll" role="region" aria-labelledby="marketCaption" tabindex="0">
                 <table id="marketTable">
                     <caption id="marketCaption">+0 prices, from the game's public price file</caption>
@@ -717,6 +720,7 @@
             };
             marketBody.replaceChildren(...m.items.map(i => {
                 const tr = document.createElement('tr');
+                tr.dataset.charm = /_charm$|^\/items\/philosophers_/.test(i.item);
                 const name = cell(i.name);
                 name.title = i.item;
                 // Spread: what buying at the ask and selling straight back at the bid loses, as a share of the mid price.
@@ -730,7 +734,15 @@
             }));
             const th = marketTable.querySelector('th[aria-sort]');
             sortMarket(th, th.getAttribute('aria-sort'));
+            filterMarket();
         }
+
+        // Charms and Philosopher's items crowd the list; the checkbox hides them.
+        const showCharms = $('showCharms');
+        function filterMarket() {
+            for (const row of marketBody.rows) row.hidden = !showCharms.checked && row.dataset.charm === 'true';
+        }
+        showCharms.addEventListener('change', filterMarket);
 
         const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
         function sortMarket(th, direction) {
@@ -742,7 +754,7 @@
                 factor * (th.dataset.type === 'number' ? value(a) - value(b) : collator.compare(value(a), value(b))));
             // Move the existing rows rather than rebuilding them; moveBefore keeps focus where supported.
             for (const row of rows) marketBody.moveBefore ? marketBody.moveBefore(row, null) : marketBody.append(row);
-            return rows.length;
+            return rows.filter(row => !row.hidden).length;
         }
         marketTable.addEventListener('command', e => {
             if (e.command !== '--sort') return;
