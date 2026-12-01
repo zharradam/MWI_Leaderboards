@@ -465,7 +465,8 @@
                         "No XP has been saved in the last three days. Check the 'Import XP' workflow in GitHub Actions.");
                 }
                 fillSelect(typeSelect, types);
-                typeSelect.value = [hashType, 'standard'].find(t => types.includes(t)) ?? types[0];
+                typeSelect.value = [hashType, 'test_server', 'standard'].find(t => types.includes(t)) ?? types[0];
+                if (!hashDays && pace() === FAST) pick(rangePicker, 1); // a fast board opens on its last 24 hours
                 typeSelect.disabled = false;
                 await loadCategories(hashCategory);
                 await load();

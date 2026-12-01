@@ -12,12 +12,12 @@ const SERVERS = {
   test: { host: 'api-test.milkywayidle.com', origin: 'https://test.milkywayidle.com', types: { standard: 'test_server' } },
 };
 const server = env => SERVERS[env.MWI_SERVER ?? 'live'];
-// Also available: task_points, labyrinth_points, labyrinth_depth, collection_points,
+// Also available: task_points, labyrinth_depth, collection_points,
 // bestiary_points, fame_points, guild (and types legacy_ironcow, steam_standard, steam_ironcow, guild).
 const CATEGORIES = [
   'total_level', 'milking', 'foraging', 'woodcutting', 'cheesesmithing', 'crafting',
   'tailoring', 'cooking', 'brewing', 'alchemy', 'enhancing', 'stamina', 'intelligence',
-  'attack', 'defense', 'melee', 'ranged', 'magic',
+  'attack', 'defense', 'melee', 'ranged', 'magic', 'labyrinth_points',
 ];
 const RETENTION_DAYS = 30;
 // The game's spam protection allows a burst of about 50 requests, then about one a second.
@@ -36,7 +36,7 @@ export default {
   },
 };
 
-// Resolves [{ type, category, rows: JSON string of [[name, totalXp], ...] in rank order }],
+// Resolves [{ type, category, rows: JSON string of [[name, totalXp], ...] in rank order }] (points, on a points board),
 // or null when the first board (total_level) still matches lastRows: the game hasn't refreshed.
 async function fetchBoards(env, lastRows) {
   const { types } = server(env);
@@ -44,7 +44,7 @@ async function fetchBoards(env, lastRows) {
     ({ type: 'get_leaderboard', getLeaderboardData: { leaderboardType: type, leaderboardCategory: category } })));
   let unchanged = false;
   const replies = await askGame(env, requests, ['leaderboard_updated', 'get_leaderboard'], (msg, i) => {
-    const rows = JSON.stringify((msg.leaderboard?.rows ?? []).map(r => [r.name, r.value2 ?? 0]));
+    const rows = JSON.stringify((msg.leaderboard?.rows ?? []).map(r => [r.name, (msg.leaderboardCategory.endsWith('_points') ? r.value1 : r.value2) ?? 0]));
     if (i === 0 && rows === lastRows) unchanged = true;
     return unchanged ? false : { type: types[msg.leaderboardType], category: msg.leaderboardCategory, rows };
   }, 55_000, PACE_MS);
