@@ -1,18 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeCost, marketRows } from './public/market.js';
+import { ARTISAN, artisanFor, setPouchLevel, makeCost, marketRows } from './public/market.js';
 import recipes from './public/recipes.json' with { type: 'json' };
 
 test('make cost buys inputs at the ask, or crafts one from bought inputs when cheaper', () => {
-  // Bishop's Codex: upgrade Watchful Relic + 10 scrolls, 5 tomes, 10 tomes, 100 moonstone, 100 amethyst (inputs x0.89).
+  // Bishop's Codex: upgrade Watchful Relic + 10 scrolls, 5 tomes, 10 tomes, 100 moonstone, 100 amethyst (inputs x ARTISAN).
   const asks = { '/items/watchful_relic': 9e6, '/items/bishops_scroll': 5e6, '/items/tome_of_the_elements': 3e6,
     '/items/tome_of_healing': 40e3, '/items/moonstone': 40e3, '/items/amethyst': 30e3,
     '/items/eye_of_the_watcher': 0.5e6, '/items/rainbow_cheese': 3e3, '/items/redwood_lumber': 3e3,
     '/items/crimson_cheese': 3e3, '/items/ginkgo_lumber': 3e3 };
   const ask = h => asks[h] ?? Infinity;
-  const relic = 0.89 * (10 * 0.5e6 + 400 * 3e3); // 5.518M, cheaper than its 9M ask
+  const relic = ARTISAN * (10 * 0.5e6 + 400 * 3e3); // about 5.5M, cheaper than its 9M ask
   const { cost, made } = makeCost(recipes, '/items/bishops_codex', ask);
-  assert.equal(Math.round(cost), Math.round(relic + 0.89 * (10 * 5e6 + 5 * 3e6 + 10 * 40e3 + 100 * 40e3 + 100 * 30e3)));
+  assert.equal(Math.round(cost), Math.round(relic + ARTISAN * (10 * 5e6 + 5 * 3e6 + 10 * 40e3 + 100 * 40e3 + 100 * 30e3)));
   assert.deepEqual(made, ['/items/watchful_relic']);
   assert.equal(makeCost(recipes, '/items/no_recipe', ask).cost, Infinity);
   // Marksman Bracers: 10 Sighted Bracers (1 glass each) may be crafted, but 30 Umbral Bracers (72 leather each) are
@@ -46,9 +46,19 @@ test('market rows keep +0 items at 50M or more, with prices, changes and a make 
   assert.equal(bracers.week, 0.05);
   assert.equal(bracers.traded, 12);
   assert.equal(bracers.avgPrice, 79e6);
-  assert.equal(Math.round(bracers.makeCost), Math.round(0.89 * (10 * 5e6 + 30 * 0.5e6 + 10 * 2e6)));
+  assert.equal(Math.round(bracers.makeCost), Math.round(ARTISAN * (10 * 5e6 + 30 * 0.5e6 + 10 * 2e6)));
   assert.equal(noBids.bid, null);
   assert.equal(noBids.week, null);
   assert.equal(noBids.avgPrice, null);
   assert.equal(noBids.makeCost, null);
+});
+
+test('the Guzzling Pouch level sets how much Artisan Tea saves', () => {
+  assert.equal(artisanFor(0), 1 - 0.1 * 1.1); // 10% drink concentration
+  assert.ok(Math.abs(artisanFor(5) - (1 - 0.1 * 1.112)) < 1e-12); // +0.2% x 6
+  assert.ok(Math.abs(artisanFor(20) - 0.88) < 1e-12); // 20% concentration
+  assert.equal(ARTISAN, artisanFor(5)); // the default
+  setPouchLevel(20);
+  assert.equal(ARTISAN, artisanFor(20)); // live binding: importers see the new level
+  setPouchLevel(5);
 });

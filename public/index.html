@@ -109,7 +109,7 @@
         #status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--state); }
         #status[data-state="late"] { --state: var(--amber); }
         #status[data-state="down"] { --state: var(--caution); }
-        #status:empty, #status[hidden] { display: none; }
+        #status:empty, #status[hidden], #pouchPicker[hidden] { display: none; }
         #chart-box { position: relative; min-height: 0; }
 
         #message {
@@ -234,6 +234,7 @@
             <button type="button" role="tab" id="transmuteTab" aria-selected="false">Transmute</button>
             <button type="button" role="tab" id="craftingTab" aria-selected="false">Crafting</button>
         </div>
+        <label class="look" id="pouchPicker" hidden>Guzzling Pouch <select id="pouchLevel"></select></label>
         <div id="status" role="status"></div>
         <!-- looks.js appends the Look picker and the light/dark button here -->
     </header>
@@ -284,7 +285,7 @@
       <div id="market-panel" role="tabpanel" aria-labelledby="marketTab" hidden>
         <div class="market">
             <div class="market-head">
-                <p>Prices at +0 for items trading at 50M or more. Traded 24h and a narrow spread show how easily an item sells. Break even is the cost to make, buying every input at the best ask with Artisan Tea and a Guzzling Pouch, or crafting an input when that's cheaper (hover to see which), plus the market's 4% fee on selling it. Profit lists at the best ask and Instant profit sells to the best bid. Prices come from the community <a href="https://star-in-a-galaxy.github.io/mwi-market-observatory/">MWI Market Observatory</a>.</p>
+                <p>Prices at +0 for items trading at 50M or more. Traded 24h and a narrow spread show how easily an item sells. Break even is the cost to make, buying every input at the best ask with Artisan Tea and your Guzzling Pouch (its level is picked at the top), or crafting an input when that's cheaper (hover to see which), plus the market's 4% fee on selling it. Profit lists at the best ask and Instant profit sells to the best bid. Prices come from the community <a href="https://star-in-a-galaxy.github.io/mwi-market-observatory/">MWI Market Observatory</a>.</p>
                 <span id="marketTime"></span>
             </div>
             <label class="market-filter"><input type="checkbox" id="showCharms" checked> Show charms and Philosopher's items</label>
@@ -316,7 +317,7 @@
 
       <div id="transmute-panel" role="tabpanel" aria-labelledby="transmuteTab" hidden>
         <div class="market">
-            <p class="market-head">How many items to craft and transmute for the Butter of Proficiency, Branch of Insight and Thread of Expertise you want, and everything it takes to make them yourself, as on an Iron Cow that can't buy them. The cheapest item to transmute is picked for you: the one whose gathered materials are worth least, then the one needing fewest transmutes. Every craft uses Artisan Tea and a Guzzling Pouch. Luck decides how many transmutes it takes: "90% sure" is enough to get them all 9 times out of 10.</p>
+            <p class="market-head">How many items to craft and transmute for the Butter of Proficiency, Branch of Insight and Thread of Expertise you want, and everything it takes to make them yourself, as on an Iron Cow that can't buy them. The cheapest item to transmute is picked for you: the one whose gathered materials are worth least, then the one needing fewest transmutes. Every craft uses Artisan Tea and your Guzzling Pouch (its level is picked at the top). Luck decides how many transmutes it takes: "90% sure" is enough to get them all 9 times out of 10.</p>
             <div class="market-filters">
                 <label class="market-filter"><input type="checkbox" id="catalyticTea" checked> Catalytic Tea (success rate +5%)</label>
                 <label class="market-filter"><input type="checkbox" id="transmuteCatalyst" checked> Catalyst of Transmutation (success rate +15%; one used up per success, listed below)</label>
@@ -346,7 +347,7 @@
       <div id="crafting-panel" role="tabpanel" aria-labelledby="craftingTab" hidden>
         <div class="market">
             <div class="market-head">
-                <p>Profit from crafting catalysts out of bought essences, with Artisan Tea and a Guzzling Pouch, less the market's 4% fee on selling. Instant buys the essences at the best ask and sells to the best bid. With orders places buy orders at the best bid and lists at the best ask: more profit, but you wait for both to fill. Per hour and Crafting XP/h are at the base 10 seconds a craft, before your equipment, tea and level speed-ups, so they're for comparing catalysts rather than your own rates.</p>
+                <p>Profit from crafting catalysts out of bought essences, with Artisan Tea and your Guzzling Pouch (its level is picked at the top), less the market's 4% fee on selling. Instant buys the essences at the best ask and sells to the best bid. With orders places buy orders at the best bid and lists at the best ask: more profit, but you wait for both to fill. Per hour and Crafting XP/h are at the base 10 seconds a craft, before your equipment, tea and level speed-ups, so they're for comparing catalysts rather than your own rates.</p>
                 <span id="craftTime"></span>
             </div>
             <div class="table-scroll" role="region" aria-labelledby="craftCaption" tabindex="0">
@@ -364,7 +365,7 @@
     </main>
 
     <script type="module">
-        import { TRENDS_URL, SELL_FEE, marketRows, craftRows } from './market.js';
+        import { TRENDS_URL, SELL_FEE, POUCH_LEVELS, setPouchLevel, marketRows, craftRows } from './market.js';
         import { sources, itemsNeeded, materials } from './transmute.js';
 
         // Series colours for dark and light grounds; looks declare which they are through color-scheme.
@@ -714,7 +715,8 @@
         const marketBody = marketTable.tBodies[0];
         const pages = [
             { tab: $('marketTab'), panel: $('market-panel'), key: 'market', load: () => loadMarket(), refresh: true },
-            { tab: $('transmuteTab'), panel: $('transmute-panel'), key: 'transmute', load: () => loadTransmute() },
+            { tab: $('transmuteTab'), panel: $('transmute-panel'), key: 'transmute', load: () => loadTransmute(),
+              redraw: () => { if (transmuteData) { fillSources(); planTransmute(); } } },
             { tab: $('craftingTab'), panel: $('crafting-panel'), key: 'crafting', load: () => loadCrafting(), refresh: true },
         ];
 
@@ -725,6 +727,7 @@
             }
             $('xp-panel').hidden = tab !== xpTab;
             status.hidden = tab !== xpTab; // the badge is about the XP data; the other tabs show their own time
+            $('pouchPicker').hidden = tab === xpTab; // the pouch only matters to crafting costs
             for (const page of pages) {
                 page.panel.hidden = page.tab !== tab;
                 if (page.tab !== tab) continue;
@@ -734,6 +737,19 @@
             if (tab === xpTab && data) { saveHash(); renderChart(); } // a chart drawn while hidden has no size
         }
         for (const t of [xpTab, ...pages.map(p => p.tab)]) t.addEventListener('click', () => selectTab(t));
+
+        // The Guzzling Pouch level sets how much Artisan Tea saves on every craft (see market.js). Remembered in this
+        // browser only, so storage that's blocked or cleared just means +5 again.
+        const pouchLevel = $('pouchLevel');
+        pouchLevel.append(...Array.from({ length: POUCH_LEVELS }, (_, level) => new Option(`+${level}`, level)));
+        try { pouchLevel.value = localStorage.getItem('mwi.pouch') ?? 5; } catch { pouchLevel.value = 5; }
+        if (!pouchLevel.value) pouchLevel.value = 5;
+        setPouchLevel(Number(pouchLevel.value));
+        pouchLevel.addEventListener('change', () => {
+            setPouchLevel(Number(pouchLevel.value));
+            try { localStorage.setItem('mwi.pouch', pouchLevel.value); } catch { }
+            for (const page of pages) if (page.loaded) (page.redraw ?? page.load)();
+        });
 
         // Third-party files: no cookies or referrer go with them.
         async function getJson(url) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sources, itemsNeeded, materials } from './public/transmute.js';
-import { craftRows } from './public/market.js';
+import { ARTISAN, craftRows } from './public/market.js';
 
 test('items needed: the average and enough to be 90% sure', () => {
   assert.deepEqual(itemsNeeded(9, 0.018), { mean: 9 / 0.018, sure: 720 }); // 9 butter from Holy Bulwarks
@@ -23,8 +23,8 @@ test('materials crafts every step with Artisan Tea, but the upgrade item is not 
   const m = materials(recipes, '/items/bulwark', 2);
   assert.equal(m.get('/items/bulwark'), 2);
   assert.equal(m.get('/items/old_bulwark'), 2);
-  assert.ok(Math.abs(m.get('/items/cheese') - 0.89 * 15 * 2) < 1e-9);
-  assert.ok(Math.abs(m.get('/items/milk') - 0.89 * 2 * 0.89 * 15 * 2) < 1e-9);
+  assert.ok(Math.abs(m.get('/items/cheese') - ARTISAN * 15 * 2) < 1e-9);
+  assert.ok(Math.abs(m.get('/items/milk') - ARTISAN * 2 * ARTISAN * 15 * 2) < 1e-9);
 });
 
 test('sources: cheapest gathered materials per target first, then fewest transmutes; uncraftable items left out', () => {
@@ -47,7 +47,7 @@ test('catalyst rows: costs from bought inputs with Artisan Tea, profits less the
     { slug: 'ess_b', levels: level(60, null) },
   ] };
   const [row] = craftRows(trends, { '/items/cat': [1, '', '/items/ess_a', 5, '/items/ess_b', 5] }, { '/items/cat': [200, 10] }, ['/items/cat']);
-  assert.ok(Math.abs(row.costAsk - 0.89 * 5 * (50 + 60)) < 1e-9);
+  assert.ok(Math.abs(row.costAsk - ARTISAN * 5 * (50 + 60)) < 1e-9);
   assert.equal(row.costBid, null); // ess_b has no buy orders
   assert.ok(Math.abs(row.instant - (900 * 0.96 - row.costAsk)) < 1e-9);
   assert.equal(row.patient, null);

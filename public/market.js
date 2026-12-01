@@ -4,7 +4,13 @@
 export const TRENDS_URL = 'https://star-in-a-galaxy.github.io/mwi-market-observatory/data/public/trends.json';
 const MIN_PRICE = 50_000_000; // only +0 items whose best ask or bid is at least this
 
-export const ARTISAN = 1 - 0.1 * 1.1; // Artisan Tea's 10% fewer inputs, 10% better with a Guzzling Pouch; not the upgrade item
+// Artisan Tea cuts every input but the upgrade item by 10%, times 1 + the Guzzling Pouch's drink concentration: 10% plus
+// 0.2% x the game's enhancement bonus multiplier for its level (enhancementLevelTotalBonusMultiplierTable).
+const ENHANCE_MULTIPLIER = [0, 1, 2.1, 3.3, 4.6, 6, 7.5, 9.1, 10.8, 12.6, 14.5, 16.7, 19.2, 22, 25.1, 28.5, 32.2, 36.2, 40.5, 45.1, 50];
+export const POUCH_LEVELS = ENHANCE_MULTIPLIER.length; // +0 to +20
+export const artisanFor = pouchLevel => 1 - 0.1 * (1 + 0.1 + 0.002 * ENHANCE_MULTIPLIER[pouchLevel]);
+export let ARTISAN = artisanFor(5); // what every input count is multiplied by; importers see setPouchLevel's changes
+export function setPouchLevel(level) { ARTISAN = artisanFor(level); }
 // An input is only crafted when that takes at most this many of any one material (count needed x its recipe's count):
 // 10 Sighted Bracers (1 Magnifying Glass each) or a Watchful Relic (100s) yes, 30 Umbral Bracers (72 leather each) no.
 const MAKE_MAX_MATERIAL = 500;
