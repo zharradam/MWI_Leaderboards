@@ -13,3 +13,11 @@ enabled = true
 binding = "DB"
 database_name = "mwi-leaderboards"
 database_id = "bdef81ab-d7a9-46a8-8e3a-985c788509f7"
+
+# The test server's standard boards, every 10 minutes: `npm run deploy:scraper-test`, with the five secrets set using
+# `--env test` from a spare test-server account. Leaderboards only, never the market.
+[env.test]
+name = "mwi-scraper-test"
+vars = { MWI_SERVER = "test" }
+triggers = { crons = ["*/10 * * * *"] }
+d1_databases = [{ binding = "DB", database_name = "mwi-leaderboards", database_id = "bdef81ab-d7a9-46a8-8e3a-985c788509f7" }]

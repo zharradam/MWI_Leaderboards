@@ -7,7 +7,8 @@
     "test": "node --test",
     "db:init": "wrangler d1 execute mwi-leaderboards --remote --file=schema.sql",
     "deploy": "wrangler pages deploy",
-    "deploy:scraper": "wrangler deploy --config scraper/wrangler.toml"
+    "deploy:scraper": "wrangler deploy --config scraper/wrangler.toml",
+    "deploy:scraper-test": "wrangler deploy --config scraper/wrangler.toml --env test"
   },
   "devDependencies": {
     "wrangler": "4.162.0"

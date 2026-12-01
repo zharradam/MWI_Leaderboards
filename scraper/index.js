@@ -3,8 +3,15 @@
 // the database the site's /api reads. Polling each minute stamps snapshots within a minute of the game's
 // own refresh (its messages carry no time), so XP/hour isn't skewed by the two schedules drifting apart.
 // Secrets: MWI_ACCESS_TOKEN, MWI_HASH, MWI_CHARACTER_ID, MWI_GAME_VERSION, MWI_VERSION_TIMESTAMP.
+// The live-server Worker is stopped (its account was banned). `--env test` (mwi-scraper-test) reads the test server's
+// standard boards every 10 minutes and saves them as type 'test_server'. It asks for leaderboards only, never the market.
 
-const TYPES = ['standard', 'ironcow'];
+// types: the game's leaderboard type -> the type its snapshots are saved as.
+const SERVERS = {
+  live: { host: 'api.milkywayidle.com', origin: 'https://www.milkywayidle.com', types: { standard: 'standard', ironcow: 'ironcow' } },
+  test: { host: 'api-test.milkywayidle.com', origin: 'https://test.milkywayidle.com', types: { standard: 'test_server' } },
+};
+const server = env => SERVERS[env.MWI_SERVER ?? 'live'];
 // Also available: task_points, labyrinth_points, labyrinth_depth, collection_points,
 // bestiary_points, fame_points, guild (and types legacy_ironcow, steam_standard, steam_ironcow, guild).
 const CATEGORIES = [
@@ -22,23 +29,24 @@ export default {
     const at = new Date().toISOString(); // one timestamp for the whole run
     // One connection at a time: the game disconnects the account's other sessions, so runs must not overlap.
     const last = await env.DB
-      .prepare(`SELECT rows FROM snapshots WHERE type = 'standard' AND category = 'total_level' ORDER BY fetched_at DESC LIMIT 1`)
-      .first('rows');
+      .prepare(`SELECT rows FROM snapshots WHERE type = ? AND category = 'total_level' ORDER BY fetched_at DESC LIMIT 1`)
+      .bind(Object.values(server(env).types)[0]).first('rows');
     const boards = await fetchBoards(env, last);
     console.log(boards ? await save(env.DB, boards, at) : 'Unchanged, skipped');
   },
 };
 
 // Resolves [{ type, category, rows: JSON string of [[name, totalXp], ...] in rank order }],
-// or null when the first board (standard total_level) still matches lastRows: the game hasn't refreshed.
+// or null when the first board (total_level) still matches lastRows: the game hasn't refreshed.
 async function fetchBoards(env, lastRows) {
-  const requests = TYPES.flatMap(type => CATEGORIES.map(category =>
+  const { types } = server(env);
+  const requests = Object.keys(types).flatMap(type => CATEGORIES.map(category =>
     ({ type: 'get_leaderboard', getLeaderboardData: { leaderboardType: type, leaderboardCategory: category } })));
   let unchanged = false;
   const replies = await askGame(env, requests, ['leaderboard_updated', 'get_leaderboard'], (msg, i) => {
     const rows = JSON.stringify((msg.leaderboard?.rows ?? []).map(r => [r.name, r.value2 ?? 0]));
     if (i === 0 && rows === lastRows) unchanged = true;
-    return unchanged ? false : { type: msg.leaderboardType, category: msg.leaderboardCategory, rows };
+    return unchanged ? false : { type: types[msg.leaderboardType], category: msg.leaderboardCategory, rows };
   }, 55_000, PACE_MS);
   return unchanged ? null : replies;
 }
@@ -46,12 +54,13 @@ async function fetchBoards(env, lastRows) {
 // Sends each request in turn over one game connection and resolves onReply's results, one per reply.
 // onReply returning false ends the run early. timeoutMs keeps a run from overlapping the next one's connection.
 async function askGame(env, requests, replyTypes, onReply, timeoutMs, paceMs) {
-  const url = 'https://api.milkywayidle.com/ws?' + new URLSearchParams({
+  const { host, origin } = server(env);
+  const url = `https://${host}/ws?` + new URLSearchParams({
     hash: env.MWI_HASH, characterId: env.MWI_CHARACTER_ID, gameVersion: env.MWI_GAME_VERSION,
     versionTimestamp: env.MWI_VERSION_TIMESTAMP, lang: 'en', isSteam: '0',
   });
   // The game checks the login cookie and the page origin, both of which a Worker can send without a browser.
-  const res = await fetch(url, { headers: { Upgrade: 'websocket', Cookie: `accessToken=${env.MWI_ACCESS_TOKEN}`, Origin: 'https://www.milkywayidle.com' } });
+  const res = await fetch(url, { headers: { Upgrade: 'websocket', Cookie: `accessToken=${env.MWI_ACCESS_TOKEN}`, Origin: origin } });
   const ws = res.webSocket;
   if (!ws) throw new Error(`Game refused the connection (HTTP ${res.status})`);
   ws.accept();

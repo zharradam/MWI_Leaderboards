@@ -250,6 +250,8 @@
                     <select id="categorySelect" disabled></select>
                 </label>
                 <div class="modes" id="rangePicker" role="group" aria-label="Time range">
+                    <button class="mode" data-value="1" data-fast hidden>24h</button>
+                    <button class="mode" data-value="3" data-fast hidden>3d</button>
                     <button class="mode" data-value="7">7d</button>
                     <button class="mode" data-value="14">14d</button>
                     <button class="mode" data-value="30">30d</button>
@@ -374,8 +376,17 @@
             light: ["#4a3aa7", "#1baf7a", "#2a78d6", "#eb6834", "#c98500", "#d55181", "#0b9bb0", "#e34948", "#5b8f1d", "#8a7a5c"],
         };
         const REFRESH_MS = 10 * 60 * 1000;
-        const LATE_MIN = 30 * 60, DOWN_MIN = 54 * 60; // a day's XP lands about daily: amber past 30 hours, red past 54
-        const SMOOTH = 1;                // XP per hour is averaged over this many points (each is already a day's average)
+        // How often a board gets new XP. late/down: minutes without data before the badge turns amber/red. smooth: XP per
+        // hour is averaged over this many points (a daily point is already a day's average).
+        const DAILY = { late: 30 * 60, down: 54 * 60, smooth: 1,
+            fresh: "Up to date. XP comes from socko's Leaderboard Tracker, which updates about once a day.",
+            lateText: "socko's Leaderboard Tracker hasn't published today's XP yet.",
+            downText: "Nothing new for over two days. Either socko's tracker has stopped, or the 'Import XP' workflow in GitHub Actions is failing." };
+        const FAST = { late: 25, down: 60, smooth: 5,
+            fresh: 'Up to date. XP is read from the test server every 10 minutes.',
+            lateText: 'The last few reads of the test server are late or found nothing new.',
+            downText: "Nothing new for over an hour. The mwi-scraper-test Worker is probably failing: check its logs in Cloudflare. Its login or game version may be out of date." };
+        const pace = () => typeSelect.value === 'test_server' ? FAST : DAILY;
 
         const $ = id => document.getElementById(id);
         const typeSelect = $('typeSelect'), categorySelect = $('categorySelect');
@@ -432,7 +443,14 @@
         pick(rangePicker, hashDays || 7);
         pick(viewPicker, hashView || 'total');
 
+        // The 24h and 3d ranges only suit a board with data every few minutes.
+        function fitRanges() {
+            for (const b of rangePicker.querySelectorAll('[data-fast]')) b.hidden = pace() !== FAST;
+            if (rangePicker.querySelector('[aria-pressed="true"]').hidden) pick(rangePicker, 7);
+        }
+
         async function loadCategories(preferred) {
+            fitRanges();
             const categories = await api(`/api/categories/${encodeURIComponent(typeSelect.value)}`);
             fillSelect(categorySelect, categories);
             categorySelect.value = [preferred, 'total_level'].find(c => categories.includes(c)) ?? categories[0];
@@ -444,7 +462,7 @@
                 const types = await api('/api/types');
                 if (!types.length) {
                     return showMessage('No data yet',
-                        'The scraper has not saved a snapshot. Check the "Scrape leaderboards" workflow in GitHub Actions.');
+                        "No XP has been saved in the last three days. Check the 'Import XP' workflow in GitHub Actions.");
                 }
                 fillSelect(typeSelect, types);
                 typeSelect.value = [hashType, 'standard'].find(t => types.includes(t)) ?? types[0];
@@ -479,14 +497,10 @@
             if (!data?.latest) { status.textContent = ''; return; }
             const minutes = Math.max(0, Math.round((Date.now() - Date.parse(data.latest)) / 60000));
             const ago = minutes < 1 ? 'just now' : minutes < 90 ? `${minutes} min ago` : minutes < 48 * 60 ? `${Math.round(minutes / 60)} h ago` : `${Math.round(minutes / 1440)} days ago`;
-            const state = minutes > DOWN_MIN ? 'down' : minutes > LATE_MIN ? 'late' : 'fresh';
+            const p = pace(), state = minutes > p.down ? 'down' : minutes > p.late ? 'late' : 'fresh';
             status.dataset.state = state;
             status.textContent = state === 'down' ? `No new data, last update ${ago}` : `Updated ${ago}`;
-            status.title = {
-                fresh: "Up to date. XP comes from socko's Leaderboard Tracker, which updates about once a day.",
-                late: "socko's Leaderboard Tracker hasn't published today's XP yet.",
-                down: "Nothing new for over two days. Either socko's tracker has stopped, or the 'Import XP' workflow in GitHub Actions is failing.",
-            }[state] + ` Last data: ${fullTime.format(new Date(data.latest))}.`;
+            status.title = { fresh: p.fresh, late: p.lateText, down: p.downText }[state] + ` Last data: ${fullTime.format(new Date(data.latest))}.`;
         }
         setInterval(renderStatus, 60000); // keep the age and colour current between data refreshes
 
@@ -549,7 +563,7 @@
             const rates = gains.map((g, i) => (g === null ? null : g / data.hours[i]));
             return rates.map((r, i) => {
                 if (r === null) return null;
-                const window = rates.slice(Math.max(0, i - SMOOTH + 1), i + 1).filter(v => v !== null);
+                const window = rates.slice(Math.max(0, i - pace().smooth + 1), i + 1).filter(v => v !== null);
                 return window.reduce((a, b) => a + b, 0) / window.length;
             });
         }

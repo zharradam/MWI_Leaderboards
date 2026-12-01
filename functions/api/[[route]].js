@@ -2,7 +2,8 @@
 //   GET /api/types
 //   GET /api/categories/:type
 //   GET /api/xp/:type/:category?days=7
-// Read-only: snapshots are written by scraper/import-xp.mjs (daily, from socko's tracker); older ones by the game scraper.
+// Read-only: snapshots are written by scraper/import-xp.mjs (daily, from socko's tracker) and, for the test_server
+// board, by scraper/index.js every 10 minutes.
 
 const RETENTION_DAYS = 30; // the importer deletes anything older
 const POINTS_PER_CHART = 144; // every range is bucketed to about this many snapshots
@@ -34,16 +35,19 @@ export async function onRequest({ request, env, params, waitUntil }) {
 
 const json = (body, status = 200, headers) => Response.json(body, { status, headers });
 
-const LATEST = `fetched_at = (SELECT MAX(fetched_at) FROM snapshots)`;
+// Boards are written on different schedules (daily, or every 10 minutes), so "latest" is per type.
+const TYPE_DAYS = 3; // a type is listed while it has a snapshot this recent
 
 async function types(db) {
-  const { results } = await db.prepare(`SELECT DISTINCT type FROM snapshots WHERE ${LATEST} ORDER BY type`).all();
+  const since = new Date(Date.now() - TYPE_DAYS * 86400_000).toISOString();
+  const { results } = await db.prepare(`SELECT DISTINCT type FROM snapshots WHERE fetched_at >= ? ORDER BY type`).bind(since).all();
   return results.map(r => r.type);
 }
 
 async function categories(db, type) {
   const { results } = await db
-    .prepare(`SELECT category FROM snapshots WHERE type = ? AND ${LATEST} ORDER BY category`)
+    .prepare(`SELECT category FROM snapshots WHERE type = ?1 AND fetched_at = (SELECT MAX(fetched_at) FROM snapshots WHERE type = ?1)
+              ORDER BY category`)
     .bind(type).all();
   return results.map(r => r.category);
 }
