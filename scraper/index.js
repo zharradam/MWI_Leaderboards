@@ -2,7 +2,7 @@
 // Milky Way Idle and, only when that has changed, every other leaderboard too, storing a snapshot in D1,
 // the database the site's /api reads. Polling each minute stamps snapshots within a minute of the game's
 // own refresh (its messages carry no time), so XP/hour isn't skewed by the two schedules drifting apart.
-// Secrets: MWI_ACCESS_TOKEN, MWI_HASH, MWI_CHARACTER_ID, MWI_GAME_VERSION, MWI_VERSION_TIMESTAMP.
+// Secrets: MWI_ACCESS_TOKEN, MWI_HASH, MWI_CHARACTER_ID.
 // The live-server Worker is stopped (its account was banned). `--env test` (mwi-scraper-test) reads the test server's
 // standard boards every 10 minutes and saves them as type 'test_server'. It asks for leaderboards only, never the market.
 
@@ -51,13 +51,34 @@ async function fetchBoards(env, lastRows) {
   return unchanged ? null : replies;
 }
 
+// The game refuses clients on an old version, so read the current one from its web client: the page names its main
+// script, which holds the version near the start. Reading stops there, as the script is 2 MB (free plan CPU limit).
+export async function gameVersion(origin) {
+  const get = async url => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    return res;
+  };
+  const script = /\/static\/js\/main\.\w+\.chunk\.js/.exec(await (await get(origin)).text())?.[0];
+  if (!script) throw new Error('No main script on the game page: its layout may have changed');
+  let text = '';
+  for await (const chunk of (await get(origin + script)).body.pipeThrough(new TextDecoderStream())) {
+    text += chunk;
+    const version = /"(v\d+\.\d{8}\.\d+)"/.exec(text)?.[1];
+    if (version) return version;
+    text = text.slice(-50); // enough to hold a version split across two chunks
+  }
+  throw new Error('No game version in the main script: its format may have changed');
+}
+
 // Sends each request in turn over one game connection and resolves onReply's results, one per reply.
 // onReply returning false ends the run early. timeoutMs keeps a run from overlapping the next one's connection.
 async function askGame(env, requests, replyTypes, onReply, timeoutMs, paceMs) {
   const { host, origin } = server(env);
   const url = `https://${host}/ws?` + new URLSearchParams({
-    hash: env.MWI_HASH, characterId: env.MWI_CHARACTER_ID, gameVersion: env.MWI_GAME_VERSION,
-    versionTimestamp: env.MWI_VERSION_TIMESTAMP, lang: 'en', isSteam: '0',
+    hash: env.MWI_HASH, characterId: env.MWI_CHARACTER_ID, gameVersion: await gameVersion(origin),
+    versionTimestamp: '0', // what a browser with no saved game data sends
+    lang: 'en', isSteam: '0',
   });
   // The game checks the login cookie and the page origin, both of which a Worker can send without a browser.
   const res = await fetch(url, { headers: { Upgrade: 'websocket', Cookie: `accessToken=${env.MWI_ACCESS_TOKEN}`, Origin: origin } });
@@ -73,8 +94,8 @@ async function askGame(env, requests, replyTypes, onReply, timeoutMs, paceMs) {
     const finish = problem => {
       clearTimeout(timer);
       try { ws.close(); } catch { }
-      // A partial run is still worth saving; nothing at all usually means a stale token or game version.
-      results.length || stopped ? resolve(results) : reject(new Error(`Nothing fetched: ${problem}. The access token or game version is probably stale.`));
+      // A partial run is still worth saving; nothing at all usually means a stale token.
+      results.length || stopped ? resolve(results) : reject(new Error(`Nothing fetched: ${problem}. The access token is probably stale.`));
     };
     const timer = setTimeout(() => finish('timed out'), timeoutMs);
 

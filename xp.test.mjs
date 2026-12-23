@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeXp } from './functions/api/[[route]].js';
 import { boardsFrom } from './scraper/import-xp.mjs';
+import { gameVersion } from './scraper/index.js';
 
 const snap = (iso, rows) => ({ fetched_at: iso, rows: JSON.stringify(rows) });
 
@@ -52,4 +53,16 @@ test("socko's file becomes one board per type and skill, highest total first, sk
     { type: 'standard', category: 'crafting', rows: '[["A",70]]' },
   ]);
   assert.throws(() => boardsFrom({ data: {} }));
+});
+
+test('game version is read from the web client, even when split across chunks', async t => {
+  const reply = chunks => new Response(new ReadableStream({
+    start(c) { for (const s of chunks) c.enqueue(new TextEncoder().encode(s)); c.close(); },
+  }));
+  let script = ['x'.repeat(100) + 'const i="v1.2026', '1223.0",s=1'];
+  t.mock.method(globalThis, 'fetch', async url =>
+    reply(url.endsWith('.js') ? script : ['<script src="/static/js/main.1f01ca44.chunk.js"></script>']));
+  assert.equal(await gameVersion('https://game.test'), 'v1.20261223.0');
+  script = ['nothing here'];
+  await assert.rejects(gameVersion('https://game.test'), /No game version/);
 });

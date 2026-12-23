@@ -36,7 +36,7 @@ scraper/index.js  ----writes---->  D1  <----reads----  functions/api/[[route]].j
 1. `npx wrangler d1 create mwi-leaderboards` → paste the `database_id` into `wrangler.toml` and `scraper/wrangler.toml`
 2. `npm run db:init`
 3. `npx wrangler pages project create mwi-leaderboards --production-branch main`, then `npm run deploy`
-4. `npm run deploy:scraper-test`, then give the scraper its five secrets (see below)
+4. `npm run deploy:scraper-test`, then give the scraper its three secrets (see below)
 
 Pushing to `main` redeploys the site through GitHub Actions (secrets `CLOUDFLARE_API_TOKEN` with Pages + D1 edit, and
 `CLOUDFLARE_ACCOUNT_ID`). The scraper is deployed by hand with `npm run deploy:scraper-test`. Don't run
@@ -45,21 +45,21 @@ Pushing to `main` redeploys the site through GitHub Actions (secrets `CLOUDFLARE
 ## Scraper secrets, and when scraping breaks
 
 The scraper logs in as a test-server account (the game disconnects an account's other sessions on each poll, so that
-character gets kicked every 10 minutes if you play on it). Its secrets are `MWI_ACCESS_TOKEN`, `MWI_HASH`, `MWI_CHARACTER_ID`, `MWI_GAME_VERSION` and
-`MWI_VERSION_TIMESTAMP`.
+character gets kicked every 10 minutes if you play on it). Its secrets are `MWI_ACCESS_TOKEN`, `MWI_HASH` and `MWI_CHARACTER_ID`. The game
+version is read from the game's web client on every run, so game updates need no change here.
 
-Game updates change the version and timestamp, after which the status pill on the site turns red. In a browser logged
-in to that account on test.milkywayidle.com: DevTools → Network → Socket → the `wss://api-test.milkywayidle.com/ws?...` request has the hash,
-character ID, game version and version timestamp in its URL. The `accessToken` cookie belongs to
+If the login expires, the status pill on the site turns red. In a browser logged
+in to that account on test.milkywayidle.com: DevTools → Network → Socket → the `wss://api-test.milkywayidle.com/ws?...` request has the hash and
+character ID in its URL. The `accessToken` cookie belongs to
 `api-test.milkywayidle.com`; open that address in a tab to see it under Application → Cookies. `MWI_HASH` can be any random
 20 characters.
 
 Update a value in the Cloudflare dashboard (Workers → `mwi-scraper-test` → Settings → Variables and Secrets), or with
-`npx wrangler secret put MWI_GAME_VERSION --config scraper/wrangler.toml --env test`. Run logs are under the Worker's Logs tab.
+`npx wrangler secret put MWI_ACCESS_TOKEN --config scraper/wrangler.toml --env test`. Run logs are under the Worker's Logs tab.
 
 ## Local dev
 
 `npm install`, `npx wrangler d1 execute mwi-leaderboards --local --file=schema.sql`, `npm run dev`. Tests: `npm test`.
 
-To run the scraper locally, put the five secrets in `scraper/.dev.vars`, then in `scraper/` run
+To run the scraper locally, put the three secrets in `scraper/.dev.vars`, then in `scraper/` run
 `npx wrangler dev --env test --test-scheduled --persist-to ../.wrangler/state` and open `http://localhost:8787/__scheduled`.
