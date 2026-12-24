@@ -400,6 +400,7 @@
                     <legend>Skill</legend>
                     <label>Skill <select name="skill"><option value="milking">Milking</option><option value="foraging">Foraging</option><option value="woodcutting">Woodcutting</option></select></label>
                     <label>Your level <input type="number" name="level" min="1" max="200" value="100" required></label>
+                    <button type="button" class="btn" id="resetSetup">Reset this skill to the starting setup</button>
                 </fieldset>
                 <fieldset id="gatherGear"><legend>Equipment</legend></fieldset>
                 <fieldset>
@@ -1136,6 +1137,13 @@
             showSetup();
             $('importText').value = '';
             note.textContent = `Filled in ${Object.entries(found.skills).map(([skill, f]) => `${pretty(skill)} ${f.level}`).join(', ')}. Active seals, achievements and your other house rooms are in the "Other" boxes.`;
+        });
+        $('resetSetup').addEventListener('click', () => {
+            if (!gatherData) return;
+            delete gatherSaved[gatherFields.skill.value];
+            try { localStorage.setItem('mwi.gathering', JSON.stringify(gatherSaved)); } catch { }
+            showSetup();
+            $('importNote').textContent = `${pretty(gatherFields.skill.value)} is back to the starting setup.`;
         });
         gatherForm.addEventListener('submit', e => e.preventDefault());
         gatherForm.addEventListener('input', e => {
