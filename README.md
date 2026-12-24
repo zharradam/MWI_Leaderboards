@@ -16,9 +16,10 @@ backend: the browser loads `trends.json` from the community [MWI Market Observat
 an archive of the game's public price file, and works the numbers out in `public/market.js`. The same prices drive a
 Crafting tab (profit from catalysts, level 100 materials and Constellation keys made of bought inputs). A Transmute tab (`public/transmute.js`) works out what
 to craft and transmute for Butter of Proficiency, Branch of Insight and Thread of Expertise, and every material that
-takes, for Iron Cow players.
+takes, for Iron Cow players. A Gathering tab (`public/gathering.js`) compares XP per hour across the Milking, Foraging and
+Woodcutting tiers for the gear, teas and buffs you pick.
 
-Recipes and transmute tables are in `public/recipes.json` and `public/transmute.json`. After a game update, refresh them
+Recipes and transmute tables are in `public/recipes.json`, `public/transmute.json` and `public/gathering.json`. After a game update, refresh them
 with `node scraper/update-recipes.mjs`, which reads the public copy of the game data kept by the community
 [Milkonomy](https://github.com/Polokikiki/Milkonomy) calculator (nothing logs into the game).
 

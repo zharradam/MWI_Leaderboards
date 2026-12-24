@@ -156,7 +156,7 @@
         .tabs [aria-selected="true"] { color: var(--cf-accent-ink); }
         .tabs [aria-selected="true"]::after { content: ""; position: absolute; inset: auto 6px 0; border-block-end: 3px solid var(--accent); }
 
-        :is(#market-panel, #transmute-panel, #crafting-panel) { min-height: 0; overflow-y: auto; }
+        :is(#market-panel, #transmute-panel, #crafting-panel, #gathering-panel) { min-height: 0; overflow-y: auto; }
         .data input, .data select { font: inherit; font-size: max(1rem, 1em); color: var(--ink); background: var(--ground); border: 1px solid var(--rule); border-radius: var(--r); padding: 4px 8px; }
         .data input { inline-size: 9ch; text-align: right; }
         .data td:has(select) { text-align: left; }
@@ -171,6 +171,16 @@
         #craftTable { min-inline-size: 860px; }
         #craftTable :is(th, td):nth-child(2) { text-align: left; }
         #craftTable td:nth-child(2) { white-space: normal; min-inline-size: 16ch; }
+        #gatherForm { display: grid; gap: 14px; justify-items: start; }
+        #gatherForm fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; border: 0; padding: 0; min-inline-size: 0; }
+        #gatherForm legend { padding: 0 0 6px; font-weight: 600; }
+        #gatherForm label:not(.market-filter) { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft); }
+        #gatherForm :is(select, input[type="number"]) { font: inherit; font-size: max(1rem, 1em); color: var(--ink); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 6px 10px; max-inline-size: 100%; }
+        #gatherForm input[type="number"] { inline-size: 10ch; }
+        #gatherForm .market-filter { min-block-size: 38px; }
+        .slot { display: flex; align-items: end; gap: 4px; min-inline-size: 0; }
+        #gatherTable tr.best { background: var(--accent-soft); }
+        #gatherTable tr.best :is(th, td) { font-weight: 700; color: var(--ink); }
         .data { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
         .data caption { padding: 10px 12px; text-align: left; font-weight: 600; }
         .data th, .data td { padding: 7px 12px; text-align: right; border-top: 1px solid var(--rule); white-space: nowrap; }
@@ -233,6 +243,7 @@
             <button type="button" role="tab" id="marketTab" aria-selected="false">Market 50M+</button>
             <button type="button" role="tab" id="transmuteTab" aria-selected="false">Transmute</button>
             <button type="button" role="tab" id="craftingTab" aria-selected="false">Crafting</button>
+            <button type="button" role="tab" id="gatheringTab" aria-selected="false">Gathering</button>
         </div>
         <label class="look" id="pouchPicker" hidden>Guzzling Pouch <select id="pouchLevel"></select></label>
         <div id="status" role="status"></div>
@@ -364,11 +375,53 @@
             <p id="craftMessage" hidden></p>
         </div>
       </div>
+
+      <div id="gathering-panel" role="tabpanel" aria-labelledby="gatheringTab" hidden>
+        <div class="market">
+            <div class="market-head">
+                <p>XP per hour for each gathering tier with your setup. Higher tiers give more XP a second, but every level you are above a tier adds 1% efficiency, so an older tier can still win. Your Guzzling Pouch level (picked at the top) strengthens the teas.</p>
+            </div>
+            <search>
+              <form id="gatherForm" aria-label="Your gathering setup">
+                <fieldset>
+                    <legend>Skill</legend>
+                    <label>Skill <select name="skill"><option value="milking">Milking</option><option value="foraging">Foraging</option><option value="woodcutting">Woodcutting</option></select></label>
+                    <label>Your level <input type="number" name="level" min="1" max="200" value="100" required></label>
+                </fieldset>
+                <fieldset id="gatherGear"><legend>Equipment</legend></fieldset>
+                <fieldset>
+                    <legend>Teas</legend>
+                    <label>Skill tea <select name="levelTea"><option value="none">None</option><option value="normal">Normal (+3)</option><option value="super">Super (+6)</option><option value="ultra">Ultra (+8)</option></select></label>
+                    <label class="market-filter"><input type="checkbox" name="efficiencyTea"> Efficiency Tea</label>
+                    <label class="market-filter"><input type="checkbox" name="wisdomTea"> Wisdom Tea</label>
+                </fieldset>
+                <fieldset>
+                    <legend>Buffs</legend>
+                    <label>House room level <input type="number" name="house" min="0" max="8" value="0" required></label>
+                    <label>Community XP level <input type="number" name="communityXp" min="0" max="20" value="0" required></label>
+                    <label>Other XP % <input type="number" name="otherXp" min="0" max="500" step="any" value="0" required></label>
+                    <label>Other efficiency % <input type="number" name="otherEfficiency" min="0" max="500" step="any" value="0" required></label>
+                </fieldset>
+              </form>
+            </search>
+            <p id="gatherBest" role="status"></p>
+            <div class="table-scroll" role="region" aria-labelledby="gatherCaption" tabindex="0">
+                <table id="gatherTable" class="data">
+                    <caption id="gatherCaption">XP per hour by tier</caption>
+                    <thead>
+                        <tr><th scope="col">Tier</th><th scope="col">Level</th><th scope="col">XP per hour</th><th scope="col">Of the best</th><th scope="col">Seconds an action</th><th scope="col">Efficiency</th></tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+      </div>
     </main>
 
     <script type="module">
-        import { TRENDS_URL, SELL_FEE, POUCH_LEVELS, setPouchLevel, marketRows, craftRows } from './market.js';
+        import { TRENDS_URL, SELL_FEE, POUCH_LEVELS, drinkFor, setPouchLevel, marketRows, craftRows } from './market.js';
         import { sources, itemsNeeded, materials } from './transmute.js';
+        import { bonuses, tierRates, best, topTierFrom } from './gathering.js';
 
         // Series colours for dark and light grounds; looks declare which they are through color-scheme.
         const SERIES = {
@@ -733,6 +786,7 @@
             { tab: $('transmuteTab'), panel: $('transmute-panel'), key: 'transmute', load: () => loadTransmute(),
               redraw: () => { if (transmuteData) { fillSources(); planTransmute(); } } },
             { tab: $('craftingTab'), panel: $('crafting-panel'), key: 'crafting', load: () => loadCrafting(), refresh: true },
+            { tab: $('gatheringTab'), panel: $('gathering-panel'), key: 'gathering', load: () => loadGathering(), redraw: () => gatherData && drawGathering() },
         ];
 
         function selectTab(tab) {
@@ -742,7 +796,7 @@
             }
             $('xp-panel').hidden = tab !== xpTab;
             status.hidden = tab !== xpTab; // the badge is about the XP data; the other tabs show their own time
-            $('pouchPicker').hidden = tab === xpTab; // the pouch only matters to crafting costs
+            $('pouchPicker').hidden = tab === xpTab; // the pouch only matters to teas
             for (const page of pages) {
                 page.panel.hidden = page.tab !== tab;
                 if (page.tab !== tab) continue;
@@ -977,6 +1031,92 @@
             }));
         }
         const signed = new Intl.NumberFormat(undefined, { signDisplay: 'exceptZero', maximumFractionDigits: 0 });
+
+        // Gathering tab: XP per hour by tier (see gathering.js). Each skill keeps its own setup, saved in this browser.
+        const gatherForm = $('gatherForm'), gatherFields = gatherForm.elements;
+        const SLOTS = { tool: 'Tool', body: 'Body', legs: 'Legs', feet: 'Feet', back: 'Back', neck: 'Neck', charm: 'Charm' };
+        let gatherData = null, gatherSaved = {};
+        try { gatherSaved = JSON.parse(localStorage.getItem('mwi.gathering')) ?? {}; } catch { }
+
+        async function loadGathering() {
+            try { gatherData = await getJson('gathering.json'); }
+            catch (e) { $('gatherBest').textContent = `Couldn't load the gathering data: ${e.message}`; return; }
+            for (const [slot, label] of Object.entries(SLOTS)) {
+                const wrap = document.createElement('div'), item = document.createElement('label'), plus = document.createElement('label');
+                const itemSelect = document.createElement('select'), plusSelect = document.createElement('select');
+                wrap.className = 'slot';
+                itemSelect.name = slot;
+                plusSelect.name = `${slot}Plus`;
+                plusSelect.append(...Array.from({ length: POUCH_LEVELS }, (_, n) => new Option(`+${n}`, n)));
+                const hint = document.createElement('span');
+                hint.className = 'sr-only';
+                hint.textContent = `${label} enhancement`;
+                item.append(label, itemSelect);
+                plus.append(hint, plusSelect);
+                wrap.append(item, plus);
+                $('gatherGear').append(wrap);
+            }
+            if (gatherData[gatherSaved.skill]) gatherFields.skill.value = gatherSaved.skill;
+            showSetup();
+        }
+
+        // Fills the form with the chosen skill's gear and its saved setup; what isn't saved goes back to the defaults.
+        function showSetup() {
+            const skill = gatherFields.skill.value, saved = gatherSaved[skill] ?? {};
+            gatherForm.reset();
+            gatherFields.skill.value = skill;
+            for (const slot of Object.keys(SLOTS)) {
+                gatherFields[slot].replaceChildren(new Option('None', ''), ...gatherData[skill].gear[slot].map(([name, level]) => new Option(level ? `${name} (level ${level})` : name, name)));
+            }
+            for (const [name, value] of Object.entries(saved)) {
+                const field = gatherFields[name];
+                if (!field) continue;
+                if (field.type === 'checkbox') field.checked = value; else field.value = value;
+                if (field.tagName === 'SELECT' && field.selectedIndex < 0) field.selectedIndex = 0; // no longer in the game
+            }
+            drawGathering();
+        }
+
+        function drawGathering() {
+            if (!gatherForm.checkValidity()) return; // half-typed number: keep the last result
+            const skill = gatherFields.skill.value, { tiers, gear } = gatherData[skill];
+            const number = name => gatherFields[name].valueAsNumber;
+            const setup = {
+                level: number('level'), house: number('house'), communityXp: number('communityXp'), otherXp: number('otherXp'), otherEfficiency: number('otherEfficiency'),
+                levelTea: gatherFields.levelTea.value, efficiencyTea: gatherFields.efficiencyTea.checked, wisdomTea: gatherFields.wisdomTea.checked,
+                drink: drinkFor(Number(pouchLevel.value)),
+                gear: Object.keys(SLOTS).flatMap(slot => {
+                    const row = gear[slot].find(r => r[0] === gatherFields[slot].value);
+                    return row ? [[row, Number(gatherFields[`${slot}Plus`].value)]] : [];
+                }),
+            };
+            const rates = tierRates(tiers, bonuses(setup)), top = best(rates), newest = tiers.at(-1)[0], from = topTierFrom(tiers, setup);
+            $('gatherBest').textContent = `Best XP: ${top.name}, ${full.format(top.xpPerHour)} an hour. ` +
+                (from === null ? `${newest} is never the best up to level 200 with this setup.` : `${newest} is the best from level ${from} with this setup.`);
+            const percent = n => `${(n * 100).toFixed(1)}%`;
+            $('gatherTable').tBodies[0].replaceChildren(...rates.toReversed().map(r => {
+                const tr = document.createElement('tr'), name = document.createElement('th');
+                name.scope = 'row';
+                name.textContent = r === top ? `${r.name} (best)` : r.name;
+                tr.classList.toggle('best', r === top);
+                const locked = r.xpPerHour === null;
+                tr.append(name, cell(r.level), locked ? cell('Level too low', undefined, 'faint') : cell(full.format(r.xpPerHour)),
+                    cell(locked ? '–' : percent(r.xpPerHour / top.xpPerHour)), cell(r.seconds.toFixed(2)), cell(locked ? '–' : percent(r.efficiency)));
+                return tr;
+            }));
+        }
+
+        gatherForm.addEventListener('submit', e => e.preventDefault());
+        gatherForm.addEventListener('input', e => {
+            if (!gatherData) return;
+            const skill = gatherFields.skill.value;
+            gatherSaved.skill = skill;
+            if (e.target !== gatherFields.skill && gatherForm.checkValidity()) {
+                gatherSaved[skill] = Object.fromEntries([...gatherFields].filter(f => f.name && f.name !== 'skill').map(f => [f.name, f.type === 'checkbox' ? f.checked : f.value]));
+            }
+            try { localStorage.setItem('mwi.gathering', JSON.stringify(gatherSaved)); } catch { }
+            e.target === gatherFields.skill ? showSetup() : drawGathering();
+        });
 
         const startPage = pages.find(p => p.key === hashType);
         if (startPage) selectTab(startPage.tab);
