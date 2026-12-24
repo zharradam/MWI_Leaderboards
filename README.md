@@ -17,7 +17,8 @@ an archive of the game's public price file, and works the numbers out in `public
 Crafting tab (profit from catalysts, level 100 materials and Constellation keys made of bought inputs). A Transmute tab (`public/transmute.js`) works out what
 to craft and transmute for Butter of Proficiency, Branch of Insight and Thread of Expertise, and every material that
 takes, for Iron Cow players. A Gathering tab (`public/gathering.js`) compares XP per hour across the Milking, Foraging and
-Woodcutting tiers for the gear, teas and buffs you pick.
+Woodcutting tiers for the gear, teas and buffs you pick. It starts from `public/character.json`, a Toolasha "Milkonomy" export without
+the name; pasting a newer export on the page overrides it in that browser.
 
 Recipes and transmute tables are in `public/recipes.json`, `public/transmute.json` and `public/gathering.json`. After a game update, refresh them
 with `node scraper/update-recipes.mjs`, which reads the public copy of the game data kept by the community

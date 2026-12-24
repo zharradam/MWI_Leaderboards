@@ -8,6 +8,7 @@
 //                     efficiency, efficiencyBonus, skillXp, skillXpBonus, xp, xpBonus]] } } }, weakest first; each Bonus is
 //                     what an enhancement adds, times the game's multiplier for its level
 import { writeFileSync } from 'node:fs';
+import { slug } from '../public/gathering.js';
 
 const SOURCE = 'https://raw.githubusercontent.com/Polokikiki/Milkonomy/main/public/data/data.json';
 const res = await fetch(SOURCE);
@@ -48,6 +49,7 @@ for (const skill of ['milking', 'foraging', 'woodcutting']) {
     const both = kind => stat(skill + kind).map((n, i) => n + stat(`skilling${kind}`)[i]);
     const stats = [...both('Speed'), ...both('Efficiency'), ...stat(`${skill}Experience`), ...stat('skillingExperience')];
     if (!stats.some(Boolean)) continue;
+    if (`/items/${slug(item.name)}` !== item.hrid) throw new Error(`${item.hrid}: slug() can't work this out from its name, so imports would miss it`);
     const slot = e.type.replace('/equipment_types/', '').replace(`${skill}_`, '');
     const level = Math.max(0, ...(e.levelRequirements ?? []).filter(r => r.skillHrid === `/skills/${skill}`).map(r => r.level));
     (gear[slot] ??= []).push([item.name, level, ...stats]);

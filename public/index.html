@@ -178,7 +178,11 @@
         #gatherForm :is(select, input[type="number"]) { font: inherit; font-size: max(1rem, 1em); color: var(--ink); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 6px 10px; max-inline-size: 100%; }
         #gatherForm input[type="number"] { inline-size: 10ch; }
         #gatherForm .market-filter { min-block-size: 38px; }
-        .slot { display: flex; align-items: end; gap: 4px; min-inline-size: 0; }
+        #importForm { display: grid; gap: 8px; justify-items: start; padding-block-start: 10px; color: var(--ink-soft); }
+        #importForm textarea { font: inherit; font-size: max(1rem, 1em); inline-size: min(100%, 70ch); color: var(--ink); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--r); padding: 6px 10px; }
+        #importNote:empty { display: none; }
+        .slot { display: flex; align-items: end; gap: 4px; max-inline-size: 100%; }
+        #gatherForm .slot label:first-child { min-inline-size: 0; grid-template-columns: minmax(0, auto); }
         #gatherTable tr.best { background: var(--accent-soft); }
         #gatherTable tr.best :is(th, td) { font-weight: 700; color: var(--ink); }
         .data { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -381,6 +385,15 @@
             <div class="market-head">
                 <p>XP per hour for each gathering tier with your setup. Higher tiers give more XP a second, but every level you are above a tier adds 1% efficiency, so an older tier can still win. Your Guzzling Pouch level (picked at the top) strengthens the teas.</p>
             </div>
+            <details>
+                <summary>Fill this in from your character</summary>
+                <form id="importForm">
+                    <label for="importText">Paste the Milkonomy export from the Toolasha userscript. It's only read in your browser, and sets up all three skills and your Guzzling Pouch.</label>
+                    <textarea id="importText" name="export" rows="4" required autocomplete="off" spellcheck="false"></textarea>
+                    <button type="submit" class="btn">Fill in my setup</button>
+                </form>
+            </details>
+            <p id="importNote" role="status"></p>
             <search>
               <form id="gatherForm" aria-label="Your gathering setup">
                 <fieldset>
@@ -400,6 +413,7 @@
                     <label>House room level <input type="number" name="house" min="0" max="8" value="0" required></label>
                     <label>Community XP level <input type="number" name="communityXp" min="0" max="20" value="0" required></label>
                     <label>Other XP % <input type="number" name="otherXp" min="0" max="500" step="any" value="0" required></label>
+                    <label>Other speed % <input type="number" name="otherSpeed" min="0" max="500" step="any" value="0" required></label>
                     <label>Other efficiency % <input type="number" name="otherEfficiency" min="0" max="500" step="any" value="0" required></label>
                 </fieldset>
               </form>
@@ -421,7 +435,7 @@
     <script type="module">
         import { TRENDS_URL, SELL_FEE, POUCH_LEVELS, drinkFor, setPouchLevel, marketRows, craftRows } from './market.js';
         import { sources, itemsNeeded, materials } from './transmute.js';
-        import { bonuses, tierRates, best, topTierFrom } from './gathering.js';
+        import { bonuses, tierRates, best, topTierFrom, setupsFrom } from './gathering.js';
 
         // Series colours for dark and light grounds; looks declare which they are through color-scheme.
         const SERIES = {
@@ -1035,12 +1049,14 @@
         // Gathering tab: XP per hour by tier (see gathering.js). Each skill keeps its own setup, saved in this browser.
         const gatherForm = $('gatherForm'), gatherFields = gatherForm.elements;
         const SLOTS = { tool: 'Tool', body: 'Body', legs: 'Legs', feet: 'Feet', back: 'Back', neck: 'Neck', charm: 'Charm' };
-        let gatherData = null, gatherSaved = {};
+        let gatherData = null, gatherSaved = {}, gatherDefaults = {};
         try { gatherSaved = JSON.parse(localStorage.getItem('mwi.gathering')) ?? {}; } catch { }
 
         async function loadGathering() {
             try { gatherData = await getJson('gathering.json'); }
             catch (e) { $('gatherBest').textContent = `Couldn't load the gathering data: ${e.message}`; return; }
+            // The starting setup is a character export; without it the form just starts empty.
+            try { gatherDefaults = setupsFrom(JSON.stringify(await getJson('character.json')), gatherData).skills; } catch (e) { console.error(e); }
             for (const [slot, label] of Object.entries(SLOTS)) {
                 const wrap = document.createElement('div'), item = document.createElement('label'), plus = document.createElement('label');
                 const itemSelect = document.createElement('select'), plusSelect = document.createElement('select');
@@ -1060,9 +1076,9 @@
             showSetup();
         }
 
-        // Fills the form with the chosen skill's gear and its saved setup; what isn't saved goes back to the defaults.
+        // Fills the form with the chosen skill's gear and its setup: the saved one, or else the starting one.
         function showSetup() {
-            const skill = gatherFields.skill.value, saved = gatherSaved[skill] ?? {};
+            const skill = gatherFields.skill.value, saved = gatherSaved[skill] ?? gatherDefaults[skill] ?? {};
             gatherForm.reset();
             gatherFields.skill.value = skill;
             for (const slot of Object.keys(SLOTS)) {
@@ -1082,7 +1098,7 @@
             const skill = gatherFields.skill.value, { tiers, gear } = gatherData[skill];
             const number = name => gatherFields[name].valueAsNumber;
             const setup = {
-                level: number('level'), house: number('house'), communityXp: number('communityXp'), otherXp: number('otherXp'), otherEfficiency: number('otherEfficiency'),
+                level: number('level'), house: number('house'), communityXp: number('communityXp'), otherXp: number('otherXp'), otherEfficiency: number('otherEfficiency'), otherSpeed: number('otherSpeed'),
                 levelTea: gatherFields.levelTea.value, efficiencyTea: gatherFields.efficiencyTea.checked, wisdomTea: gatherFields.wisdomTea.checked,
                 drink: drinkFor(Number(pouchLevel.value)),
                 gear: Object.keys(SLOTS).flatMap(slot => {
@@ -1106,6 +1122,21 @@
             }));
         }
 
+        $('importForm').addEventListener('submit', e => {
+            e.preventDefault();
+            if (!gatherData) return;
+            const note = $('importNote');
+            let found;
+            try { found = setupsFrom($('importText').value, gatherData); }
+            catch (err) { note.textContent = err.message; return; }
+            Object.assign(gatherSaved, found.skills);
+            try { localStorage.setItem('mwi.gathering', JSON.stringify(gatherSaved)); } catch { }
+            pouchLevel.value = found.pouch;
+            pouchLevel.dispatchEvent(new Event('change'));
+            showSetup();
+            $('importText').value = '';
+            note.textContent = `Filled in ${Object.entries(found.skills).map(([skill, f]) => `${pretty(skill)} ${f.level}`).join(', ')}. Active seals, achievements and your other house rooms are in the "Other" boxes.`;
+        });
         gatherForm.addEventListener('submit', e => e.preventDefault());
         gatherForm.addEventListener('input', e => {
             if (!gatherData) return;
