@@ -47,6 +47,8 @@ test('catalyst rows: costs from bought inputs with Artisan Tea, profits less the
     { slug: 'ess_b', levels: level(60, null) },
   ] };
   const [row] = craftRows(trends, { '/items/cat': [1, '', '/items/ess_a', 5, '/items/ess_b', 5] }, { '/items/cat': [200, 10] }, ['/items/cat']);
+  const [key] = craftRows(trends, { '/items/cat': [1, '', '/items/coin', 100] }, { '/items/cat': [200, 10] }, ['/items/cat']);
+  assert.ok(Math.abs(key.costAsk - ARTISAN * 100) < 1e-9); // a coin costs a coin
   assert.ok(Math.abs(row.costAsk - ARTISAN * 5 * (50 + 60)) < 1e-9);
   assert.equal(row.costBid, null); // ess_b has no buy orders
   assert.ok(Math.abs(row.instant - (900 * 0.96 - row.costAsk)) < 1e-9);

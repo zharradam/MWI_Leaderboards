@@ -14,7 +14,7 @@ saves them as the "Test Server" board, which gets 24h and 3d ranges on the chart
 A Market tab lists +0 prices of items trading at 50M or more, with each item's break-even price to craft. It needs no
 backend: the browser loads `trends.json` from the community [MWI Market Observatory](https://star-in-a-galaxy.github.io/mwi-market-observatory/),
 an archive of the game's public price file, and works the numbers out in `public/market.js`. The same prices drive a
-Crafting tab (profit from catalysts made of bought essences). A Transmute tab (`public/transmute.js`) works out what
+Crafting tab (profit from catalysts, level 100 materials and Constellation keys made of bought inputs). A Transmute tab (`public/transmute.js`) works out what
 to craft and transmute for Butter of Proficiency, Branch of Insight and Thread of Expertise, and every material that
 takes, for Iron Cow players.
 

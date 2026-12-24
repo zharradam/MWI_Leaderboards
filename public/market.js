@@ -59,7 +59,7 @@ export function marketRows(trends, recipes) {
 }
 
 export const SELL_FEE = 0.04; // the market's cut of each sale
-// Profit from crafting each item in items (hrids) out of bought inputs, at +0. Inputs are bought instantly at the ask or
+// Profit from crafting each item in items (hrids, whose recipes take no upgrade item) out of bought inputs, at +0. Inputs are bought instantly at the ask or
 // with buy orders at the bid; the item sells instantly to the bid or is listed at the ask, less SELL_FEE. actions
 // (actions.json) gives each craft's XP and base seconds, so perHour (profit with orders) and xpPerHour are at base
 // speed, before equipment, tea and level bonuses: good for comparing crafts, not your own rates. Resolves
@@ -68,7 +68,7 @@ export const SELL_FEE = 0.04; // the market's cut of each sale
 export function craftRows(trends, recipes, actions, items) {
   const levels = new Map(trends.items.map(i => [`/items/${i.slug}`, i]));
   const day = hrid => levels.get(hrid)?.levels?.['0']?.['24h'];
-  const price = (hrid, side) => day(hrid)?.[side]?.price ?? null;
+  const price = (hrid, side) => hrid === '/items/coin' ? 1 : day(hrid)?.[side]?.price ?? null; // some keys take coins
   return items.map(item => {
     const [outputs, , ...ins] = recipes[item];
     const [xp, seconds] = actions[item];
